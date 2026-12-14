@@ -1,0 +1,2533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NetSim PT — Interactive Cisco Packet Tracer Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b1120;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+        }
+        .mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        /* Subtle technical grid pattern for workspace */
+        .workspace-grid {
+            background-color: #0f172a;
+            background-image: 
+                radial-gradient(circle at 1px 1px, rgba(148, 163, 184, 0.14) 1px, transparent 0);
+            background-size: 24px 24px;
+        }
+        /* Custom Scrollbars */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.6);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* Packet Pulse Animation */
+        @keyframes pulseRing {
+            0% { transform: scale(0.95); opacity: 0.9; }
+            50% { transform: scale(1.15); opacity: 0.5; }
+            100% { transform: scale(0.95); opacity: 0.9; }
+        }
+        .packet-glow {
+            animation: pulseRing 1s infinite ease-in-out;
+        }
+        .cli-output {
+            user-select: text;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col">
+
+    <!-- Top Navigation & Toolbar -->
+    <header class="h-14 bg-slate-900 border-b border-slate-800 px-4 flex items-center justify-between z-20 shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="3" width="20" height="6" rx="1.5"/>
+                    <rect x="2" y="15" width="20" height="6" rx="1.5"/>
+                    <path d="M6 9v6M18 9v6M12 9v6" stroke-dasharray="2 2"/>
+                </svg>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h1 class="font-bold text-sm sm:text-base tracking-tight text-white">NetSim <span class="text-cyan-400">PT</span></h1>
+                    <span class="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700 hidden sm:inline-block">IOSv 15.4 L2/L3</span>
+                </div>
+                <p class="text-[11px] text-slate-400 hidden md:block">VLANs, 802.1Q Trunking & Router-on-a-Stick Simulator</p>
+            </div>
+        </div>
+
+        <!-- Center Tool Palette -->
+        <div class="flex items-center gap-1.5 bg-slate-950/80 p-1 rounded-xl border border-slate-800">
+            <button id="tool-select" onclick="setTool('select')" title="Select / Move / Configure Device (V)"
+                class="tool-btn active flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all bg-cyan-600 text-white shadow-sm">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>
+                </svg>
+                <span class="hidden sm:inline">Select</span>
+            </button>
+
+            <button id="tool-cable" onclick="setTool('cable')" title="Connect Copper Straight-Through Cable (C)"
+                class="tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition-all">
+                <svg class="w-3.5 h-3.5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                </svg>
+                <span class="hidden sm:inline">Connect Cable</span>
+            </button>
+
+            <button id="tool-pdu" onclick="setTool('pdu')" title="Send Simple PDU / ICMP Ping (P)"
+                class="tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800 transition-all">
+                <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="2" y="4" width="20" height="16" rx="2"/>
+                    <path d="M22 6l-10 7L2 6"/>
+                </svg>
+                <span class="hidden sm:inline">Simple PDU (Ping)</span>
+            </button>
+
+            <button id="tool-delete" onclick="setTool('delete')" title="Delete Device or Cable (X)"
+                class="tool-btn flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-rose-950/60 hover:text-rose-400 transition-all">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 6L6 18M6 6l12 12"/>
+                </svg>
+                <span class="hidden md:inline">Delete</span>
+            </button>
+        </div>
+
+        <!-- Right Quick Actions -->
+        <div class="flex items-center gap-2">
+            <button onclick="togglePortLabels()" id="btn-port-labels"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition-colors flex items-center gap-1.5"
+                title="Toggle Interface Port Labels">
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span class="hidden lg:inline">Port Labels</span>
+            </button>
+
+            <button onclick="toggleLabDrawer()"
+                class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 transition-colors flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/>
+                </svg>
+                <span>Lab Guide</span>
+                <span id="lab-badge" class="px-1.5 py-0.2 rounded-full text-[10px] bg-indigo-500 text-white">0/5</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Area -->
+    <div class="flex-1 flex relative overflow-hidden">
+
+        <!-- Left Floating Add-Device Dock -->
+        <aside class="w-16 sm:w-20 bg-slate-900/95 border-r border-slate-800 flex flex-col items-center py-3 gap-3 z-10 shrink-0">
+            <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-500">Add</span>
+
+            <button onclick="addDevice('router')" class="group flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-all w-14 sm:w-16" title="Add Cisco 2911 Router">
+                <div class="w-9 h-9 rounded-full bg-cyan-950 border border-cyan-500/50 flex items-center justify-center text-cyan-400 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="9"/>
+                        <path d="M8 12h8M12 8v8M9 9l6 6M15 9l-6 6" stroke-width="1.5"/>
+                    </svg>
+                </div>
+                <span class="text-[10px] font-medium text-slate-300">Router</span>
+            </button>
+
+            <button onclick="addDevice('switch')" class="group flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-all w-14 sm:w-16" title="Add Cisco 2960 Switch">
+                <div class="w-9 h-9 rounded-lg bg-blue-950 border border-blue-500/50 flex items-center justify-center text-blue-400 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="6" width="18" height="12" rx="2"/>
+                        <path d="M7 10h4M13 14h4M9 8l2 2-2 2M15 12l-2 2 2 2" stroke-width="1.5"/>
+                    </svg>
+                </div>
+                <span class="text-[10px] font-medium text-slate-300">Switch</span>
+            </button>
+
+            <button onclick="addDevice('pc')" class="group flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-800 border border-transparent hover:border-slate-700 transition-all w-14 sm:w-16" title="Add End-Device PC">
+                <div class="w-9 h-9 rounded-lg bg-emerald-950 border border-emerald-500/50 flex items-center justify-center text-emerald-400 group-hover:scale-105 transition-transform">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="4" width="18" height="12" rx="2"/>
+                        <path d="M8 20h8M12 16v4"/>
+                    </svg>
+                </div>
+                <span class="text-[10px] font-medium text-slate-300">PC</span>
+            </button>
+
+            <div class="w-10 h-px bg-slate-800 my-1"></div>
+
+            <button onclick="resetTopology('starter')" class="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-amber-400 transition-all w-14 sm:w-16" title="Reset to Unconfigured Starter Lab">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
+                    <path d="M3 3v5h5"/>
+                </svg>
+                <span class="text-[9px] font-medium text-center leading-tight">Starter<br>Lab</span>
+            </button>
+
+            <button onclick="resetTopology('completed')" class="flex flex-col items-center gap-1 p-2 rounded-xl hover:bg-slate-800 text-slate-400 hover:text-emerald-400 transition-all w-14 sm:w-16" title="Load Fully Configured Working Lab">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                    <polyline points="22 4 12 14.01 9 11.01"/>
+                </svg>
+                <span class="text-[9px] font-medium text-center leading-tight">Solved<br>Lab</span>
+            </button>
+        </aside>
+
+        <!-- Interactive Topology Canvas -->
+        <main id="canvas-container" class="flex-1 relative workspace-grid overflow-hidden">
+            <!-- Contextual Tool Instruction Banner -->
+            <div id="tool-banner" class="absolute top-3 left-1/2 -translate-x-1/2 z-10 px-4 py-1.5 rounded-full bg-slate-900/90 border border-slate-700/80 backdrop-blur-md text-xs text-slate-300 shadow-lg flex items-center gap-2 pointer-events-none transition-all">
+                <span id="banner-dot" class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span id="banner-text">Click any device to open CLI / Config, or drag to arrange topology.</span>
+            </div>
+
+            <!-- VLAN Legend Overlay -->
+            <div class="absolute top-3 left-3 z-10 bg-slate-900/85 border border-slate-800 rounded-xl p-2.5 backdrop-blur-sm hidden sm:block">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Lab Network Plan</div>
+                <div class="space-y-1 text-[11px]">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>
+                        <span class="text-slate-300 font-medium">VLAN 10 (Sales):</span>
+                        <span class="mono text-slate-400">192.168.10.0/24</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-sm bg-purple-500"></span>
+                        <span class="text-slate-300 font-medium">VLAN 20 (Eng):</span>
+                        <span class="mono text-slate-400">192.168.20.0/24</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                        <span class="text-slate-300 font-medium">802.1Q Trunks:</span>
+                        <span class="mono text-slate-400">SW1↔SW2, SW1↔R1</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SVG Layer for Cables, Link Status LEDs, and Animated Packets -->
+            <svg id="topology-svg" class="w-full h-full block">
+                <defs>
+                    <filter id="glow" x="-30%" y="-30%" width="160%" height="160%">
+                        <feGaussianBlur stdDeviation="3" result="blur"/>
+                        <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+                    </filter>
+                </defs>
+                <g id="links-layer"></g>
+                <g id="port-labels-layer"></g>
+                <g id="packets-layer"></g>
+            </svg>
+
+            <!-- HTML Overlay Layer for Interactive Network Devices -->
+            <div id="devices-layer" class="absolute inset-0 pointer-events-none"></div>
+
+            <!-- Port Selection Popover (appears when connecting cables) -->
+            <div id="port-picker" class="hidden absolute z-30 bg-slate-900 border border-slate-700 rounded-xl shadow-2xl p-2 min-w-[180px]">
+                <div class="text-[11px] font-semibold text-slate-400 px-2 py-1 border-b border-slate-800 mb-1" id="port-picker-title">Select Interface</div>
+                <div id="port-picker-list" class="max-h-48 overflow-y-auto space-y-0.5"></div>
+            </div>
+
+            <!-- Bottom Simulation PDU Event Log Drawer -->
+            <div id="sim-panel" class="absolute bottom-3 left-3 right-3 sm:right-auto sm:w-[460px] bg-slate-900/95 border border-slate-800 rounded-xl shadow-2xl backdrop-blur-md z-10 overflow-hidden transition-all">
+                <div class="px-3 py-2 bg-slate-950/80 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span class="text-xs font-semibold text-slate-200">Simulation / PDU Event Log</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="clearSimLogs()" class="text-[11px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800">Clear</button>
+                        <button onclick="toggleSimPanel()" id="sim-toggle-btn" class="text-[11px] text-slate-400 hover:text-white px-1.5 py-0.5 rounded hover:bg-slate-800">Minimize</button>
+                    </div>
+                </div>
+                <div id="sim-log-body" class="p-2.5 max-h-36 overflow-y-auto space-y-1.5 text-xs mono">
+                    <div class="text-slate-400 text-[11px]">Ready. Use <span class="text-emerald-400 font-semibold">Simple PDU (Ping)</span> tool or device CLI to test connectivity.</div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Collapsible Lab Guide & Auto-Verification Sidebar -->
+        <aside id="lab-drawer" class="w-80 sm:w-96 bg-slate-900 border-l border-slate-800 flex flex-col z-20 shrink-0 transition-all">
+            <div class="p-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-950/60">
+                <div>
+                    <h2 class="text-sm font-bold text-white flex items-center gap-2">
+                        <span>Lab: Trunking & Inter-VLAN Routing</span>
+                    </h2>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Live configuration & connectivity verification</p>
+                </div>
+                <button onclick="toggleLabDrawer()" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 6L6 18M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-3.5 space-y-3" id="lab-tasks-container">
+                <!-- Populated dynamically by checkLabProgress() -->
+            </div>
+
+            <div class="p-3 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between gap-2">
+                <button onclick="resetTopology('starter')" class="flex-1 py-2 px-3 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition-colors">
+                    Reset Lab
+                </button>
+                <button onclick="resetTopology('completed')" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm transition-colors">
+                    Auto-Configure All
+                </button>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Device Inspection & Configuration Modal -->
+    <div id="device-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-4xl h-[86vh] max-h-[720px] flex flex-col overflow-hidden">
+            <!-- Modal Header -->
+            <div class="px-4 py-3 bg-slate-950 border-b border-slate-800 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <div id="modal-device-icon" class="w-8 h-8 rounded-lg bg-cyan-950 border border-cyan-500/40 flex items-center justify-center text-cyan-400"></div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 id="modal-device-title" class="font-bold text-sm sm:text-base text-white">Switch0</h3>
+                            <span id="modal-device-model" class="text-[11px] mono px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Cisco 2960-24TT</span>
+                        </div>
+                        <p id="modal-device-subtitle" class="text-[11px] text-slate-400">Layer 2 Managed Ethernet Switch</p>
+                    </div>
+                </div>
+
+                <!-- Modal Tabs -->
+                <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800" id="modal-tabs">
+                    <!-- Populated per device type -->
+                </div>
+
+                <button onclick="closeDeviceModal()" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 6L6 18M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Body Content -->
+            <div id="modal-body" class="flex-1 overflow-hidden flex flex-col bg-slate-900">
+                <!-- Dynamic Tab Views Rendered Here -->
+            </div>
+        </div>
+    </div>
+
+    <script>
+    /**
+     * ============================================================================
+     * NETSIM PT — CORE NETWORK SIMULATION ENGINE & CISCO IOS EMULATOR
+     * ============================================================================
+     */
+
+    // --- Global Simulator State ---
+    let state = {
+        devices: [],
+        links: [],
+        activeTool: 'select', // 'select' | 'cable' | 'pdu' | 'delete'
+        showPortLabels: true,
+        pendingCable: null,   // { deviceId, portName }
+        pendingPduSource: null,
+        selectedDeviceId: null,
+        activeModalTab: 'cli',
+        draggingDeviceId: null,
+        dragOffset: { x: 0, y: 0 },
+        animatingPacket: false
+    };
+
+    // --- Default Device Templates ---
+    function createRouter(id, name, x, y) {
+        return {
+            id,
+            type: 'router',
+            model: 'Cisco 2911 ISR',
+            name,
+            hostname: name,
+            x,
+            y,
+            interfaces: {
+                'Gi0/0': {
+                    name: 'Gi0/0',
+                    shortName: 'Gi0/0',
+                    adminUp: false,
+                    ip: '',
+                    mask: '',
+                    subinterfaces: {} // e.g., '10': { vlan: 10, ip: '192.168.10.1', mask: '255.255.255.0', adminUp: true }
+                },
+                'Gi0/1': {
+                    name: 'Gi0/1',
+                    shortName: 'Gi0/1',
+                    adminUp: false,
+                    ip: '',
+                    mask: '',
+                    subinterfaces: {}
+                }
+            },
+            cliHistory: [
+                'Cisco IOS Software, C2900 Software (C2900-UNIVERSALK9-M), Version 15.4(3)M2',
+                'Technical Support: http://www.cisco.com/techsupport',
+                'Press RETURN to get started!',
+                ''
+            ],
+            cliMode: 'user', // 'user' | 'priv' | 'config' | 'if' | 'subif'
+            cliContext: {},
+            cmdHistory: [],
+            cmdHistoryIndex: -1
+        };
+    }
+
+    function createSwitch(id, name, x, y) {
+        const interfaces = {};
+        // 4 FastEthernet access ports + 2 GigabitEthernet uplink/trunk ports
+        ['Fa0/1', 'Fa0/2', 'Fa0/3', 'Fa0/4', 'Gi0/1', 'Gi0/2'].forEach(port => {
+            interfaces[port] = {
+                name: port,
+                shortName: port,
+                adminUp: true, // Switchports are administratively up by default in Cisco IOS
+                mode: 'access', // 'access' | 'trunk'
+                accessVlan: 1,
+                nativeVlan: 1,
+                allowedVlans: '1-4094'
+            };
+        });
+
+        return {
+            id,
+            type: 'switch',
+            model: 'Cisco WS-C2960-24TT',
+            name,
+            hostname: name,
+            x,
+            y,
+            vlans: {
+                1: { id: 1, name: 'default', status: 'active' }
+            },
+            interfaces,
+            cliHistory: [
+                'Cisco IOS Software, C2960 Software (C2960-LANBASEK9-M), Version 15.0(2)SE',
+                'Switch> '
+            ],
+            cliMode: 'user', // 'user' | 'priv' | 'config' | 'if' | 'vlan'
+            cliContext: {},
+            cmdHistory: [],
+            cmdHistoryIndex: -1
+        };
+    }
+
+    function createPC(id, name, x, y, preset = {}) {
+        return {
+            id,
+            type: 'pc',
+            model: 'Packet Tracer PC-PT',
+            name,
+            hostname: name,
+            x,
+            y,
+            interfaces: {
+                'Fa0': {
+                    name: 'Fa0',
+                    shortName: 'Fa0',
+                    adminUp: true,
+                    ip: preset.ip || '',
+                    mask: preset.mask || '255.255.255.0',
+                    gateway: preset.gateway || '',
+                    mac: generateMac(id)
+                }
+            },
+            arpTable: {},
+            cliHistory: [
+                'Cisco Packet Tracer PC Command Line 1.0',
+                'Type "help" for available commands (ipconfig, ping, tracert, arp -a).',
+                ''
+            ],
+            cmdHistory: [],
+            cmdHistoryIndex: -1
+        };
+    }
+
+    function generateMac(seed) {
+        const hex = (n) => Math.abs(n % 256).toString(16).padStart(2, '0').toUpperCase();
+        let hash = 0;
+        for (let i = 0; i < seed.length; i++) hash = seed.charCodeAt(i) + ((hash << 5) - hash);
+        return `00D0.${hex(hash)}${hex(hash >> 3)}.${hex(hash >> 5)}${hex(hash >> 7)}`;
+    }
+
+    // --- Topology Initialization (Starter vs Completed Lab) ---
+    function resetTopology(mode = 'starter') {
+        state.pendingCable = null;
+        state.pendingPduSource = null;
+        closeDeviceModal();
+
+        const container = document.getElementById('canvas-container');
+        const w = Math.max(container.clientWidth || 960, 760);
+        const h = Math.max(container.clientHeight || 620, 520);
+        const cx = w * 0.44;
+
+        const r1 = createRouter('dev-r1', 'Router0', cx, Math.max(95, h * 0.16));
+        const sw1 = createSwitch('dev-sw1', 'Switch0', cx - 150, Math.max(230, h * 0.40));
+        const sw2 = createSwitch('dev-sw2', 'Switch1', cx + 150, Math.max(230, h * 0.40));
+
+        const pc0 = createPC('dev-pc0', 'PC0', cx - 245, Math.max(390, h * 0.67), {
+            ip: '192.168.10.10', mask: '255.255.255.0', gateway: '192.168.10.1'
+        });
+        const pc1 = createPC('dev-pc1', 'PC1', cx - 75, Math.max(390, h * 0.67), {
+            ip: '192.168.20.10', mask: '255.255.255.0', gateway: '192.168.20.1'
+        });
+        const pc2 = createPC('dev-pc2', 'PC2', cx + 75, Math.max(390, h * 0.67), {
+            ip: '192.168.10.20', mask: '255.255.255.0', gateway: '192.168.10.1'
+        });
+        const pc3 = createPC('dev-pc3', 'PC3', cx + 245, Math.max(390, h * 0.67), {
+            ip: '192.168.20.20', mask: '255.255.255.0', gateway: '192.168.20.1'
+        });
+
+        if (mode === 'completed') {
+            // Configure SW1
+            sw1.hostname = 'SW1';
+            sw1.name = 'SW1';
+            sw1.vlans[10] = { id: 10, name: 'SALES', status: 'active' };
+            sw1.vlans[20] = { id: 20, name: 'ENGINEERING', status: 'active' };
+            sw1.interfaces['Fa0/1'].mode = 'access';
+            sw1.interfaces['Fa0/1'].accessVlan = 10;
+            sw1.interfaces['Fa0/2'].mode = 'access';
+            sw1.interfaces['Fa0/2'].accessVlan = 20;
+            sw1.interfaces['Gi0/1'].mode = 'trunk';
+            sw1.interfaces['Gi0/2'].mode = 'trunk';
+
+            // Configure SW2
+            sw2.hostname = 'SW2';
+            sw2.name = 'SW2';
+            sw2.vlans[10] = { id: 10, name: 'SALES', status: 'active' };
+            sw2.vlans[20] = { id: 20, name: 'ENGINEERING', status: 'active' };
+            sw2.interfaces['Fa0/1'].mode = 'access';
+            sw2.interfaces['Fa0/1'].accessVlan = 10;
+            sw2.interfaces['Fa0/2'].mode = 'access';
+            sw2.interfaces['Fa0/2'].accessVlan = 20;
+            sw2.interfaces['Gi0/1'].mode = 'trunk';
+
+            // Configure R1 (Router-on-a-Stick)
+            r1.hostname = 'R1';
+            r1.name = 'R1';
+            r1.interfaces['Gi0/0'].adminUp = true;
+            r1.interfaces['Gi0/0'].subinterfaces['10'] = {
+                vlan: 10, ip: '192.168.10.1', mask: '255.255.255.0', adminUp: true
+            };
+            r1.interfaces['Gi0/0'].subinterfaces['20'] = {
+                vlan: 20, ip: '192.168.20.1', mask: '255.255.255.0', adminUp: true
+            };
+        }
+
+        state.devices = [r1, sw1, sw2, pc0, pc1, pc2, pc3];
+        state.links = [
+            { id: 'lnk-1', devA: 'dev-sw1', portA: 'Gi0/2', devB: 'dev-r1', portB: 'Gi0/0' },
+            { id: 'lnk-2', devA: 'dev-sw1', portA: 'Gi0/1', devB: 'dev-sw2', portB: 'Gi0/1' },
+            { id: 'lnk-3', devA: 'dev-sw1', portA: 'Fa0/1', devB: 'dev-pc0', portB: 'Fa0' },
+            { id: 'lnk-4', devA: 'dev-sw1', portA: 'Fa0/2', devB: 'dev-pc1', portB: 'Fa0' },
+            { id: 'lnk-5', devA: 'dev-sw2', portA: 'Fa0/1', devB: 'dev-pc2', portB: 'Fa0' },
+            { id: 'lnk-6', devA: 'dev-sw2', portA: 'Fa0/2', devB: 'dev-pc3', portB: 'Fa0' }
+        ];
+
+        // Reset terminal greetings
+        state.devices.forEach(d => {
+            if (d.type !== 'pc') {
+                d.cliHistory = [
+                    `Cisco IOS Software, ${d.model} Software`,
+                    'Press RETURN to get started!',
+                    `${d.hostname}> `
+                ];
+            }
+        });
+
+        renderAll();
+        if (mode === 'completed') {
+            addSimLog('Loaded COMPLETED topology: VLANs 10 & 20, 802.1Q Trunks, and Router-on-a-Stick configured!', 'success');
+        } else {
+            addSimLog('Loaded STARTER topology: PCs have IPs assigned; Switches and Router await VLAN/Trunk/Subinterface config.', 'info');
+        }
+    }
+
+    // --- Helper Functions ---
+    function getDevice(id) {
+        return state.devices.find(d => d.id === id);
+    }
+
+    function isInterfacePhysicallyUp(dev, portName) {
+        if (!dev || !dev.interfaces[portName]) return false;
+        return !!dev.interfaces[portName].adminUp;
+    }
+
+    function getLinkStatus(link) {
+        const devA = getDevice(link.devA);
+        const devB = getDevice(link.devB);
+        if (!devA || !devB) return 'down';
+        const upA = isInterfacePhysicallyUp(devA, link.portA);
+        const upB = isInterfacePhysicallyUp(devB, link.portB);
+        return (upA && upB) ? 'up' : 'down';
+    }
+
+    function ipToInt(ip) {
+        const parts = ip.split('.').map(Number);
+        if (parts.length !== 4 || parts.some(p => isNaN(p) || p < 0 || p > 255)) return null;
+        return ((parts[0] << 24) >>> 0) + ((parts[1] << 16) >>> 0) + ((parts[2] << 8) >>> 0) + (parts[3] >>> 0);
+    }
+
+    function isSameSubnet(ip1, ip2, mask) {
+        const i1 = ipToInt(ip1);
+        const i2 = ipToInt(ip2);
+        const m = ipToInt(mask);
+        if (i1 === null || i2 === null || m === null) return false;
+        return (i1 & m) === (i2 & m);
+    }
+
+    function parseAllowedVlans(allowedStr) {
+        if (!allowedStr || allowedStr === 'all') return new Set(Array.from({ length: 4094 }, (_, i) => i + 1));
+        const set = new Set();
+        allowedStr.split(',').forEach(part => {
+            part = part.trim();
+            if (part.includes('-')) {
+                const [start, end] = part.split('-').map(Number);
+                for (let v = start; v <= end; v++) set.add(v);
+            } else {
+                const v = Number(part);
+                if (!isNaN(v)) set.add(v);
+            }
+        });
+        return set;
+    }
+
+    // --- Core Layer 2 / Layer 3 Packet Forwarding Simulator ---
+    /**
+     * Evaluates an ICMP Echo Request from source PC to target IP (or target PC).
+     * Returns { success: boolean, hops: Array<{x, y, label, status}>, logs: Array<{text, type}> }
+     */
+    function simulatePing(srcPc, targetIp) {
+        const hops = [{ x: srcPc.x, y: srcPc.y, label: srcPc.name, status: 'ok' }];
+        const logs = [];
+        const srcIf = srcPc.interfaces['Fa0'];
+
+        if (!srcIf.ip) {
+            logs.push({ text: `[${srcPc.name}] Error: No IPv4 address configured on Fa0.`, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        // Find destination PC or Router interface owning targetIp
+        let destDevice = null;
+        let destSubif = null;
+        for (const d of state.devices) {
+            if (d.type === 'pc' && d.interfaces['Fa0'].ip === targetIp) {
+                destDevice = d;
+                break;
+            }
+            if (d.type === 'router') {
+                for (const pName in d.interfaces) {
+                    const iface = d.interfaces[pName];
+                    if (iface.ip === targetIp && iface.adminUp) {
+                        destDevice = d;
+                        break;
+                    }
+                    for (const subKey in iface.subinterfaces) {
+                        const sub = iface.subinterfaces[subKey];
+                        if (sub.ip === targetIp && iface.adminUp && sub.adminUp) {
+                            destDevice = d;
+                            destSubif = sub;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        const sameSubnet = isSameSubnet(srcIf.ip, targetIp, srcIf.mask);
+        logs.push({
+            text: `[${srcPc.name}] Sending ICMP Echo Request (${srcIf.ip} -> ${targetIp}) | ${sameSubnet ? 'Local Subnet (L2)' : 'Remote Subnet -> Default Gateway ' + (srcIf.gateway || 'NONE')}`,
+            type: 'info'
+        });
+
+        if (!sameSubnet && !srcIf.gateway) {
+            logs.push({ text: `[${srcPc.name}] Packet Dropped: Destination is on another subnet, but Default Gateway is not configured.`, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        // Helper: Traverse L2 switched domain from an entry switch & VLAN to reach a target MAC/IP (either local PC or Gateway Router)
+        function traverseL2(entrySwitch, entryPort, vlanId, lookingForGatewayIp, lookingForDestPc) {
+            const visitedSwitches = new Set();
+            const queue = [{ sw: entrySwitch, inPort: entryPort, path: [] }];
+
+            while (queue.length > 0) {
+                const { sw, inPort, path } = queue.shift();
+                if (visitedSwitches.has(sw.id)) continue;
+                visitedSwitches.add(sw.id);
+
+                // Ensure VLAN exists and is active on this switch
+                if (!sw.vlans[vlanId]) {
+                    return {
+                        ok: false,
+                        failHop: { x: sw.x, y: sw.y, label: sw.name, status: 'fail' },
+                        reason: `[${sw.name}] Frame Dropped: VLAN ${vlanId} does not exist in VLAN database!`
+                    };
+                }
+
+                // Check all connected links on this switch
+                const swLinks = state.links.filter(l => l.devA === sw.id || l.devB === sw.id);
+                for (const lnk of swLinks) {
+                    const localPort = lnk.devA === sw.id ? lnk.portA : lnk.portB;
+                    if (localPort === inPort) continue;
+
+                    const remoteId = lnk.devA === sw.id ? lnk.devB : lnk.devA;
+                    const remotePort = lnk.devA === sw.id ? lnk.portB : lnk.portA;
+                    const remoteDev = getDevice(remoteId);
+                    if (!remoteDev) continue;
+
+                    const localIf = sw.interfaces[localPort];
+                    if (getLinkStatus(lnk) !== 'up') continue;
+
+                    // Case 1: Remote is a PC
+                    if (remoteDev.type === 'pc') {
+                        if (lookingForDestPc && remoteDev.id === lookingForDestPc.id) {
+                            if (localIf.mode === 'access' && Number(localIf.accessVlan) === Number(vlanId)) {
+                                return {
+                                    ok: true,
+                                    path: [...path, { x: remoteDev.x, y: remoteDev.y, label: remoteDev.name, status: 'ok' }],
+                                    note: `[${sw.name}] Forwarded untagged frame out ${localPort} (Access VLAN ${vlanId}) -> ${remoteDev.name}`
+                                };
+                            }
+                        }
+                    }
+
+                    // Case 2: Remote is another Switch
+                    if (remoteDev.type === 'switch') {
+                        const remoteIf = remoteDev.interfaces[remotePort];
+                        // Both sides must be trunk (or matching access VLAN, though trunk is standard)
+                        if (localIf.mode === 'trunk' && remoteIf.mode === 'trunk') {
+                            const allowedLocal = parseAllowedVlans(localIf.allowedVlans);
+                            const allowedRemote = parseAllowedVlans(remoteIf.allowedVlans);
+                            if (allowedLocal.has(Number(vlanId)) && allowedRemote.has(Number(vlanId))) {
+                                queue.push({
+                                    sw: remoteDev,
+                                    inPort: remotePort,
+                                    path: [...path, { x: remoteDev.x, y: remoteDev.y, label: `${remoteDev.name} (802.1Q Tag:${vlanId})`, status: 'ok' }]
+                                });
+                            } else {
+                                return {
+                                    ok: false,
+                                    failHop: { x: remoteDev.x, y: remoteDev.y, label: remoteDev.name, status: 'fail' },
+                                    reason: `[${sw.name} <-> ${remoteDev.name}] 802.1Q Trunk blocked VLAN ${vlanId} (not in allowed VLAN list).`
+                                };
+                            }
+                        } else if (localIf.mode !== 'trunk' || remoteIf.mode !== 'trunk') {
+                            // Only report mismatch if this is the path needed
+                            if (!visitedSwitches.has(remoteDev.id)) {
+                                // Continue searching other links first; store potential trunk mismatch error
+                                path.trunkError = `[${sw.name} (${localPort}:${localIf.mode}) <-> ${remoteDev.name} (${remotePort}:${remoteIf.mode})] Trunk mismatch! Both ports must be 'switchport mode trunk' to carry 802.1Q tagged VLAN ${vlanId} traffic.`;
+                            }
+                        }
+                    }
+
+                    // Case 3: Remote is a Router
+                    if (remoteDev.type === 'router' && lookingForGatewayIp) {
+                        const rIf = remoteDev.interfaces[remotePort];
+                        if (localIf.mode !== 'trunk') {
+                            return {
+                                ok: false,
+                                failHop: { x: sw.x, y: sw.y, label: sw.name, status: 'fail' },
+                                reason: `[${sw.name}] Port ${localPort} connected to ${remoteDev.name} is in '${localIf.mode}' mode. Configure 'switchport mode trunk' for Router-on-a-Stick!`
+                            };
+                        }
+                        const allowedLocal = parseAllowedVlans(localIf.allowedVlans);
+                        if (!allowedLocal.has(Number(vlanId))) {
+                            return {
+                                ok: false,
+                                failHop: { x: sw.x, y: sw.y, label: sw.name, status: 'fail' },
+                                reason: `[${sw.name}] Trunk ${localPort} does not allow VLAN ${vlanId}.`
+                            };
+                        }
+
+                        // Find matching 802.1Q subinterface on Router
+                        const matchingSub = Object.values(rIf.subinterfaces).find(
+                            s => Number(s.vlan) === Number(vlanId) && s.adminUp
+                        );
+                        if (!matchingSub) {
+                            return {
+                                ok: false,
+                                failHop: { x: remoteDev.x, y: remoteDev.y, label: remoteDev.name, status: 'fail' },
+                                reason: `[${remoteDev.name}] Dropped 802.1Q frame (VLAN ${vlanId}) on ${remotePort}: No active subinterface with 'encapsulation dot1Q ${vlanId}' configured!`
+                            };
+                        }
+                        if (matchingSub.ip !== lookingForGatewayIp) {
+                            return {
+                                ok: false,
+                                failHop: { x: remoteDev.x, y: remoteDev.y, label: remoteDev.name, status: 'fail' },
+                                reason: `[${remoteDev.name}] Subinterface ${remotePort}.${matchingSub.vlan} has IP ${matchingSub.ip || 'unassigned'}, expected Gateway ${lookingForGatewayIp}.`
+                            };
+                        }
+
+                        return {
+                            ok: true,
+                            router: remoteDev,
+                            routerPort: remotePort,
+                            gatewaySubif: matchingSub,
+                            path: [...path, { x: remoteDev.x, y: remoteDev.y, label: `${remoteDev.name} (${remotePort}.${matchingSub.vlan})`, status: 'ok' }],
+                            note: `[${sw.name}] Tagged frame with 802.1Q VLAN ${vlanId} over Trunk ${localPort} -> ${remoteDev.name} ${remotePort}.${matchingSub.vlan}`
+                        };
+                    }
+                }
+            }
+
+            return {
+                ok: false,
+                failHop: { x: entrySwitch.x, y: entrySwitch.y, label: entrySwitch.name, status: 'fail' },
+                reason: `[${entrySwitch.name}] Destination unreachable in VLAN ${vlanId}. Check trunk links ('switchport mode trunk') and destination access port VLAN.`
+            };
+        }
+
+        // Step 1: Source PC -> First-Hop Switch
+        const pcLink = state.links.find(l => l.devA === srcPc.id || l.devB === srcPc.id);
+        if (!pcLink) {
+            logs.push({ text: `[${srcPc.name}] Cable unplugged! Connect ${srcPc.name} Fa0 to a Switch.`, type: 'error' });
+            return { success: false, hops, logs };
+        }
+        if (getLinkStatus(pcLink) !== 'up') {
+            logs.push({ text: `[${srcPc.name}] Link is administratively down (red). Enable port with 'no shutdown'.`, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        const firstSwId = pcLink.devA === srcPc.id ? pcLink.devB : pcLink.devA;
+        const firstSwPort = pcLink.devA === srcPc.id ? pcLink.portB : pcLink.portA;
+        const firstSw = getDevice(firstSwId);
+
+        if (!firstSw || firstSw.type !== 'switch') {
+            logs.push({ text: `[${srcPc.name}] Direct PC-to-${firstSw?.name || 'device'} link without switch not supported for VLAN lab.`, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        const ingressIf = firstSw.interfaces[firstSwPort];
+        const ingressVlan = Number(ingressIf.accessVlan || 1);
+        hops.push({ x: firstSw.x, y: firstSw.y, label: `${firstSw.name} (VLAN ${ingressVlan})`, status: 'ok' });
+        logs.push({ text: `[${firstSw.name}] Received untagged frame on ${firstSwPort} -> Assigned to VLAN ${ingressVlan}`, type: 'info' });
+
+        // Scenario A: Same Subnet (Pure L2 Switching)
+        if (sameSubnet) {
+            if (!destDevice) {
+                logs.push({ text: `[${firstSw.name}] ARP Request timed out: No host with IP ${targetIp} found.`, type: 'error' });
+                return { success: false, hops, logs };
+            }
+            // If pinging own default gateway IP
+            if (destDevice.type === 'router') {
+                const gwRes = traverseL2(firstSw, firstSwPort, ingressVlan, targetIp, null);
+                if (!gwRes.ok) {
+                    hops.push(gwRes.failHop);
+                    logs.push({ text: gwRes.reason, type: 'error' });
+                    return { success: false, hops, logs };
+                }
+                hops.push(...gwRes.path);
+                logs.push({ text: gwRes.note, type: 'info' });
+                logs.push({ text: `SUCCESS: Reply from ${targetIp} (${destDevice.name}): bytes=32 time=2ms TTL=255`, type: 'success' });
+                return { success: true, hops, logs };
+            }
+
+            const l2Res = traverseL2(firstSw, firstSwPort, ingressVlan, null, destDevice);
+            if (!l2Res.ok) {
+                hops.push(l2Res.failHop);
+                logs.push({ text: l2Res.reason, type: 'error' });
+                return { success: false, hops, logs };
+            }
+            hops.push(...l2Res.path);
+            logs.push({ text: l2Res.note, type: 'info' });
+            logs.push({ text: `SUCCESS: Reply from ${targetIp} (${destDevice.name}): bytes=32 time=1ms TTL=128`, type: 'success' });
+            return { success: true, hops, logs };
+        }
+
+        // Scenario B: Inter-VLAN Routing (Router-on-a-Stick)
+        const gwRes = traverseL2(firstSw, firstSwPort, ingressVlan, srcIf.gateway, null);
+        if (!gwRes.ok) {
+            hops.push(gwRes.failHop);
+            logs.push({ text: gwRes.reason, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        hops.push(...gwRes.path);
+        logs.push({ text: gwRes.note, type: 'info' });
+
+        // Router performs L3 routing lookup across its active subinterfaces
+        const router = gwRes.router;
+        let egressSubif = null;
+        let egressPhysicalPort = null;
+
+        for (const pName in router.interfaces) {
+            const pIf = router.interfaces[pName];
+            if (!pIf.adminUp) continue;
+            for (const subKey in pIf.subinterfaces) {
+                const sub = pIf.subinterfaces[subKey];
+                if (sub.adminUp && sub.ip && isSameSubnet(sub.ip, targetIp, sub.mask)) {
+                    egressSubif = sub;
+                    egressPhysicalPort = pName;
+                    break;
+                }
+            }
+        }
+
+        if (!egressSubif) {
+            logs.push({ text: `[${router.name}] L3 Routing Drop: No connected route/subinterface matching destination ${targetIp}.`, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        logs.push({
+            text: `[${router.name}] L3 Route Lookup: ${targetIp} matches directly connected ${egressPhysicalPort}.${egressSubif.vlan} (VLAN ${egressSubif.vlan}). Re-tagging frame with 802.1Q VLAN ${egressSubif.vlan}!`,
+            type: 'info'
+        });
+
+        // Hairpin back out Router interface to connected Switch
+        const rLink = state.links.find(l =>
+            (l.devA === router.id && l.portA === egressPhysicalPort) ||
+            (l.devB === router.id && l.portB === egressPhysicalPort)
+        );
+        if (!rLink || getLinkStatus(rLink) !== 'up') {
+            logs.push({ text: `[${router.name}] Egress interface ${egressPhysicalPort} is down.`, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        const nextSwId = rLink.devA === router.id ? rLink.devB : rLink.devA;
+        const nextSwPort = rLink.devA === router.id ? rLink.portB : rLink.portA;
+        const nextSw = getDevice(nextSwId);
+
+        hops.push({ x: nextSw.x, y: nextSw.y, label: `${nextSw.name} (VLAN ${egressSubif.vlan})`, status: 'ok' });
+
+        if (!destDevice) {
+            logs.push({ text: `[${nextSw.name}] ARP failed for ${targetIp}: Destination host not found on VLAN ${egressSubif.vlan}.`, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        // If pinging the router's other subinterface directly
+        if (destDevice.id === router.id) {
+            logs.push({ text: `SUCCESS: Reply from ${targetIp} (${router.name} ${egressPhysicalPort}.${egressSubif.vlan}): bytes=32 time=3ms TTL=255`, type: 'success' });
+            return { success: true, hops, logs };
+        }
+
+        const egressL2 = traverseL2(nextSw, nextSwPort, egressSubif.vlan, null, destDevice);
+        if (!egressL2.ok) {
+            hops.push(egressL2.failHop);
+            logs.push({ text: egressL2.reason, type: 'error' });
+            return { success: false, hops, logs };
+        }
+
+        hops.push(...egressL2.path);
+        logs.push({ text: egressL2.note, type: 'info' });
+        logs.push({ text: `SUCCESS: Inter-VLAN Ping Reply from ${targetIp} (${destDevice.name}): bytes=32 time=4ms TTL=127`, type: 'success' });
+
+        return { success: true, hops, logs };
+    }
+
+    // --- Animated Packet Visualization on SVG ---
+    async function animatePacketPath(hops, success) {
+        if (!hops || hops.length < 2) return;
+        state.animatingPacket = true;
+        const layer = document.getElementById('packets-layer');
+        layer.innerHTML = '';
+
+        const ns = 'http://www.w3.org/2000/svg';
+        const group = document.createElementNS(ns, 'g');
+        const rect = document.createElementNS(ns, 'rect');
+        rect.setAttribute('width', '26');
+        rect.setAttribute('height', '18');
+        rect.setAttribute('rx', '4');
+        rect.setAttribute('x', '-13');
+        rect.setAttribute('y', '-9');
+        rect.setAttribute('fill', '#10b981');
+        rect.setAttribute('stroke', '#ffffff');
+        rect.setAttribute('stroke-width', '1.5');
+        rect.setAttribute('class', 'packet-glow');
+
+        const line = document.createElementNS(ns, 'path');
+        line.setAttribute('d', 'M-11 -7 L0 1 L11 -7');
+        line.setAttribute('fill', 'none');
+        line.setAttribute('stroke', '#ffffff');
+        line.setAttribute('stroke-width', '1.5');
+
+        const badge = document.createElementNS(ns, 'text');
+        badge.setAttribute('y', '-14');
+        badge.setAttribute('text-anchor', 'middle');
+        badge.setAttribute('fill', '#34d399');
+        badge.setAttribute('font-size', '10');
+        badge.setAttribute('font-family', 'JetBrains Mono, monospace');
+        badge.setAttribute('font-weight', '600');
+        badge.textContent = 'ICMP';
+
+        group.appendChild(rect);
+        group.appendChild(line);
+        group.appendChild(badge);
+        layer.appendChild(group);
+
+        const moveSegment = (p1, p2, duration = 420) => new Promise(resolve => {
+            const start = performance.now();
+            function step(now) {
+                const t = Math.min(1, (now - start) / duration);
+                const ease = t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t;
+                const x = p1.x + (p2.x - p1.x) * ease;
+                const y = p1.y + (p2.y - p1.y) * ease;
+                group.setAttribute('transform', `translate(${x}, ${y})`);
+                if (t < 1) requestAnimationFrame(step);
+                else resolve();
+            }
+            requestAnimationFrame(step);
+        });
+
+        for (let i = 0; i < hops.length - 1; i++) {
+            badge.textContent = hops[i + 1].label.includes('802.1Q') ? '802.1Q' : 'ICMP';
+            await moveSegment(hops[i], hops[i + 1], 400);
+        }
+
+        if (!success) {
+            rect.setAttribute('fill', '#f43f5e');
+            badge.setAttribute('fill', '#fb7185');
+            badge.textContent = 'DROP!';
+            await new Promise(r => setTimeout(r, 750));
+        } else {
+            // Return echo reply animation
+            badge.textContent = 'REPLY';
+            rect.setAttribute('fill', '#06b6d4');
+            for (let i = hops.length - 1; i > 0; i--) {
+                await moveSegment(hops[i], hops[i - 1], 320);
+            }
+            await new Promise(r => setTimeout(r, 300));
+        }
+
+        layer.innerHTML = '';
+        state.animatingPacket = false;
+    }
+
+    // --- Interactive Canvas Rendering ---
+    function renderAll() {
+        renderLinks();
+        renderDevices();
+        checkLabProgress();
+    }
+
+    function renderLinks() {
+        const linksLayer = document.getElementById('links-layer');
+        const labelsLayer = document.getElementById('port-labels-layer');
+        linksLayer.innerHTML = '';
+        labelsLayer.innerHTML = '';
+        const ns = 'http://www.w3.org/2000/svg';
+
+        state.links.forEach(link => {
+            const devA = getDevice(link.devA);
+            const devB = getDevice(link.devB);
+            if (!devA || !devB) return;
+
+            const status = getLinkStatus(link);
+            const isTrunk = (devA.type === 'switch' && devA.interfaces[link.portA]?.mode === 'trunk') ||
+                            (devB.type === 'switch' && devB.interfaces[link.portB]?.mode === 'trunk');
+
+            // Hitbox line for easier deletion
+            const hitLine = document.createElementNS(ns, 'line');
+            hitLine.setAttribute('x1', devA.x);
+            hitLine.setAttribute('y1', devA.y);
+            hitLine.setAttribute('x2', devB.x);
+            hitLine.setAttribute('y2', devB.y);
+            hitLine.setAttribute('stroke', 'transparent');
+            hitLine.setAttribute('stroke-width', '14');
+            hitLine.style.cursor = state.activeTool === 'delete' ? 'pointer' : 'default';
+            hitLine.addEventListener('click', (e) => {
+                if (state.activeTool === 'delete') {
+                    e.stopPropagation();
+                    state.links = state.links.filter(l => l.id !== link.id);
+                    renderAll();
+                    addSimLog(`Removed cable between ${devA.name} (${link.portA}) and ${devB.name} (${link.portB}).`, 'info');
+                }
+            });
+
+            // Visible Copper Cable
+            const line = document.createElementNS(ns, 'line');
+            line.setAttribute('x1', devA.x);
+            line.setAttribute('y1', devA.y);
+            line.setAttribute('x2', devB.x);
+            line.setAttribute('y2', devB.y);
+            line.setAttribute('stroke', status === 'up' ? (isTrunk ? '#f59e0b' : '#38bdf8') : '#475569');
+            line.setAttribute('stroke-width', isTrunk ? '3' : '2.2');
+            if (isTrunk && status === 'up') {
+                line.setAttribute('stroke-dasharray', '6 3');
+            }
+            line.style.pointerEvents = 'none';
+
+            linksLayer.appendChild(line);
+            linksLayer.appendChild(hitLine);
+
+            // Link Status LED Triangles / Circles near endpoints
+            const dx = devB.x - devA.x;
+            const dy = devB.y - devA.y;
+            const dist = Math.hypot(dx, dy) || 1;
+            const ux = dx / dist;
+            const uy = dy / dist;
+
+            const ledDist = 38;
+            const ledA = { x: devA.x + ux * ledDist, y: devA.y + uy * ledDist };
+            const ledB = { x: devB.x - ux * ledDist, y: devB.y - uy * ledDist };
+
+            [ledA, ledB].forEach(pt => {
+                const dot = document.createElementNS(ns, 'circle');
+                dot.setAttribute('cx', pt.x);
+                dot.setAttribute('cy', pt.y);
+                dot.setAttribute('r', '4.5');
+                dot.setAttribute('fill', status === 'up' ? '#10b981' : '#ef4444');
+                dot.setAttribute('stroke', '#0f172a');
+                dot.setAttribute('stroke-width', '1.5');
+                dot.style.pointerEvents = 'none';
+                linksLayer.appendChild(dot);
+            });
+
+            // Interface Port Labels
+            if (state.showPortLabels) {
+                const lblDist = 54;
+                const pALoc = { x: devA.x + ux * lblDist, y: devA.y + uy * lblDist };
+                const pBLoc = { x: devB.x - ux * lblDist, y: devB.y - uy * lblDist };
+
+                [
+                    { loc: pALoc, text: link.portA, dev: devA },
+                    { loc: pBLoc, text: link.portB, dev: devB }
+                ].forEach(item => {
+                    const bg = document.createElementNS(ns, 'rect');
+                    const width = item.text.length * 6.5 + 8;
+                    bg.setAttribute('x', item.loc.x - width / 2);
+                    bg.setAttribute('y', item.loc.y - 8);
+                    bg.setAttribute('width', width);
+                    bg.setAttribute('height', 15);
+                    bg.setAttribute('rx', '3');
+                    bg.setAttribute('fill', 'rgba(15, 23, 42, 0.88)');
+                    bg.setAttribute('stroke', '#334155');
+                    bg.setAttribute('stroke-width', '0.8');
+
+                    const txt = document.createElementNS(ns, 'text');
+                    txt.setAttribute('x', item.loc.x);
+                    txt.setAttribute('y', item.loc.y + 3);
+                    txt.setAttribute('text-anchor', 'middle');
+                    txt.setAttribute('fill', '#cbd5e1');
+                    txt.setAttribute('font-size', '9.5');
+                    txt.setAttribute('font-family', 'JetBrains Mono, monospace');
+                    txt.textContent = item.text;
+
+                    labelsLayer.appendChild(bg);
+                    labelsLayer.appendChild(txt);
+                });
+            }
+        });
+    }
+
+    function getDeviceSvgIcon(type) {
+        if (type === 'router') {
+            return `<svg class="w-8 h-8 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9.5" fill="#083344"/>
+                <path d="M7.5 12h9M12 7.5v9M9 9l6 6M15 9l-6 6"/>
+            </svg>`;
+        }
+        if (type === 'switch') {
+            return `<svg class="w-8 h-8 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <rect x="2.5" y="5.5" width="19" height="13" rx="2.5" fill="#172554"/>
+                <path d="M6.5 9.5h5M12.5 14.5h5M9.5 7.5l2 2-2 2M14.5 12.5l-2 2 2 2"/>
+            </svg>`;
+        }
+        return `<svg class="w-8 h-8 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="3.5" width="18" height="12" rx="2" fill="#064e3b"/>
+            <path d="M8 20h8M12 15.5v4.5"/>
+        </svg>`;
+    }
+
+    function renderDevices() {
+        const layer = document.getElementById('devices-layer');
+        layer.innerHTML = '';
+
+        state.devices.forEach(dev => {
+            const el = document.createElement('div');
+            el.style.left = `${dev.x}px`;
+            el.style.top = `${dev.y}px`;
+            el.className = 'absolute -translate-x-1/2 -translate-y-1/2 pointer-events-auto flex flex-col items-center group cursor-pointer';
+
+            const isPendingPdu = state.pendingPduSource === dev.id;
+            const isPendingCable = state.pendingCable?.deviceId === dev.id;
+
+            // VLAN / IP Tag Pill under device name
+            let badgeHtml = '';
+            if (dev.type === 'pc') {
+                const ip = dev.interfaces['Fa0'].ip || 'No IP';
+                const isVlan10 = ip.includes('.10.');
+                const isVlan20 = ip.includes('.20.');
+                const pillColor = isVlan10 ? 'bg-sky-500/20 text-sky-300 border-sky-500/40' :
+                                  isVlan20 ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' :
+                                             'bg-slate-800 text-slate-400 border-slate-700';
+                badgeHtml = `<span class="mt-0.5 px-1.5 py-0.2 rounded text-[10px] mono border ${pillColor}">${ip}</span>`;
+            } else if (dev.type === 'switch') {
+                const trunkCount = Object.values(dev.interfaces).filter(i => i.mode === 'trunk').length;
+                badgeHtml = `<span class="mt-0.5 px-1.5 py-0.2 rounded text-[9px] mono bg-slate-900/90 text-slate-400 border border-slate-700/80">${trunkCount} Trunk${trunkCount === 1 ? '' : 's'}</span>`;
+            } else if (dev.type === 'router') {
+                const subCount = Object.keys(dev.interfaces['Gi0/0'].subinterfaces).length;
+                badgeHtml = `<span class="mt-0.5 px-1.5 py-0.2 rounded text-[9px] mono bg-slate-900/90 text-cyan-300 border border-cyan-500/30">${subCount} Sub-IFs</span>`;
+            }
+
+            el.innerHTML = `
+                <div class="w-14 h-14 rounded-2xl bg-slate-900/95 border-2 ${
+                    isPendingPdu ? 'border-emerald-400 ring-4 ring-emerald-500/30' :
+                    isPendingCable ? 'border-amber-400 ring-4 ring-amber-500/30' :
+                    'border-slate-700 group-hover:border-cyan-400'
+                } shadow-xl flex items-center justify-center transition-all">
+                    ${getDeviceSvgIcon(dev.type)}
+                </div>
+                <span class="mt-1 px-2 py-0.5 rounded bg-slate-950/90 text-xs font-semibold text-white border border-slate-800 shadow">${dev.hostname}</span>
+                ${badgeHtml}
+            `;
+
+            // Mouse/Touch Drag & Click handling
+            let moved = false;
+            const onPointerDown = (e) => {
+                if (e.button !== undefined && e.button !== 0) return;
+                moved = false;
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                state.draggingDeviceId = dev.id;
+                state.dragOffset = { x: clientX - dev.x, y: clientY - dev.y };
+
+                const onPointerMove = (moveEvt) => {
+                    moved = true;
+                    const mx = moveEvt.touches ? moveEvt.touches[0].clientX : moveEvt.clientX;
+                    const my = moveEvt.touches ? moveEvt.touches[0].clientY : moveEvt.clientY;
+                    const container = document.getElementById('canvas-container');
+                    dev.x = Math.max(45, Math.min(container.clientWidth - 45, mx - state.dragOffset.x));
+                    dev.y = Math.max(55, Math.min(container.clientHeight - 65, my - state.dragOffset.y));
+                    renderLinks();
+                    el.style.left = `${dev.x}px`;
+                    el.style.top = `${dev.y}px`;
+                };
+
+                const onPointerUp = () => {
+                    window.removeEventListener('mousemove', onPointerMove);
+                    window.removeEventListener('mouseup', onPointerUp);
+                    window.removeEventListener('touchmove', onPointerMove);
+                    window.removeEventListener('touchend', onPointerUp);
+                    state.draggingDeviceId = null;
+                    if (!moved) {
+                        handleDeviceClick(dev, e);
+                    }
+                };
+
+                window.addEventListener('mousemove', onPointerMove);
+                window.addEventListener('mouseup', onPointerUp);
+                window.addEventListener('touchmove', onPointerMove, { passive: true });
+                window.addEventListener('touchend', onPointerUp);
+            };
+
+            el.addEventListener('mousedown', onPointerDown);
+            el.addEventListener('touchstart', onPointerDown, { passive: true });
+            layer.appendChild(el);
+        });
+    }
+
+    // --- Canvas Interactions (Select, Cable, PDU, Delete) ---
+    function setTool(tool) {
+        state.activeTool = tool;
+        state.pendingCable = null;
+        state.pendingPduSource = null;
+        hidePortPicker();
+
+        document.querySelectorAll('.tool-btn').forEach(btn => {
+            btn.classList.remove('bg-cyan-600', 'text-white', 'shadow-sm');
+            btn.classList.add('text-slate-300');
+        });
+        const activeBtn = document.getElementById(`tool-${tool}`);
+        if (activeBtn) {
+            activeBtn.classList.add('bg-cyan-600', 'text-white', 'shadow-sm');
+            activeBtn.classList.remove('text-slate-300');
+        }
+
+        const bannerText = document.getElementById('banner-text');
+        const bannerDot = document.getElementById('banner-dot');
+        if (tool === 'select') {
+            bannerDot.className = 'w-2 h-2 rounded-full bg-cyan-400';
+            bannerText.textContent = 'Click any device to open CLI / Config, or drag to arrange topology.';
+        } else if (tool === 'cable') {
+            bannerDot.className = 'w-2 h-2 rounded-full bg-amber-400';
+            bannerText.textContent = 'Click the first device and choose an available port to connect a cable.';
+        } else if (tool === 'pdu') {
+            bannerDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+            bannerText.textContent = 'Click a Source PC to initiate an ICMP Ping packet.';
+        } else if (tool === 'delete') {
+            bannerDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+            bannerText.textContent = 'Click any cable or device to remove it from the topology.';
+        }
+        renderDevices();
+    }
+
+    function handleDeviceClick(dev, evt) {
+        if (state.activeTool === 'select') {
+            openDeviceModal(dev.id);
+        } else if (state.activeTool === 'delete') {
+            state.devices = state.devices.filter(d => d.id !== dev.id);
+            state.links = state.links.filter(l => l.devA !== dev.id && l.devB !== dev.id);
+            renderAll();
+            addSimLog(`Deleted device ${dev.hostname}.`, 'info');
+        } else if (state.activeTool === 'cable') {
+            showPortPicker(dev);
+        } else if (state.activeTool === 'pdu') {
+            if (!state.pendingPduSource) {
+                if (dev.type !== 'pc') {
+                    addSimLog(`Select a PC as the Simple PDU ping source (clicked ${dev.hostname}).`, 'error');
+                    return;
+                }
+                state.pendingPduSource = dev.id;
+                document.getElementById('banner-text').textContent = `Source: ${dev.hostname} (${dev.interfaces['Fa0'].ip || 'No IP'}). Now click Destination PC!`;
+                renderDevices();
+            } else {
+                const srcPc = getDevice(state.pendingPduSource);
+                state.pendingPduSource = null;
+                setTool('pdu');
+                if (!srcPc || srcPc.id === dev.id) return;
+
+                let targetIp = '';
+                if (dev.type === 'pc') {
+                    targetIp = dev.interfaces['Fa0'].ip;
+                } else if (dev.type === 'router') {
+                    const subs = Object.values(dev.interfaces['Gi0/0'].subinterfaces);
+                    targetIp = subs[0]?.ip || dev.interfaces['Gi0/0'].ip;
+                }
+
+                if (!targetIp) {
+                    addSimLog(`Destination ${dev.hostname} has no IP address configured!`, 'error');
+                    return;
+                }
+
+                const result = simulatePing(srcPc, targetIp);
+                result.logs.forEach(l => addSimLog(l.text, l.type));
+                animatePacketPath(result.hops, result.success);
+            }
+        }
+    }
+
+    function showPortPicker(dev) {
+        const picker = document.getElementById('port-picker');
+        const title = document.getElementById('port-picker-title');
+        const list = document.getElementById('port-picker-list');
+
+        title.textContent = `${dev.hostname} — Choose Port`;
+        list.innerHTML = '';
+
+        const usedPorts = new Set();
+        state.links.forEach(l => {
+            if (l.devA === dev.id) usedPorts.add(l.portA);
+            if (l.devB === dev.id) usedPorts.add(l.portB);
+        });
+
+        Object.keys(dev.interfaces).forEach(portName => {
+            const isUsed = usedPorts.has(portName);
+            const btn = document.createElement('button');
+            btn.disabled = isUsed;
+            btn.className = `w-full text-left px-2.5 py-1.5 rounded-lg text-xs mono flex items-center justify-between ${
+                isUsed ? 'text-slate-600 cursor-not-allowed' : 'text-slate-200 hover:bg-cyan-600 hover:text-white'
+            }`;
+            btn.innerHTML = `<span>${portName}</span><span class="text-[10px]">${isUsed ? 'In Use' : 'Free'}</span>`;
+            btn.onclick = () => {
+                if (!state.pendingCable) {
+                    state.pendingCable = { deviceId: dev.id, portName };
+                    document.getElementById('banner-text').textContent = `Connecting from ${dev.hostname} (${portName})... Click target device.`;
+                    hidePortPicker();
+                    renderDevices();
+                } else {
+                    if (state.pendingCable.deviceId === dev.id) {
+                        addSimLog('Cannot connect a device to itself.', 'error');
+                    } else {
+                        const newLink = {
+                            id: 'lnk-' + Date.now(),
+                            devA: state.pendingCable.deviceId,
+                            portA: state.pendingCable.portName,
+                            devB: dev.id,
+                            portB: portName
+                        };
+                        state.links.push(newLink);
+                        const devA = getDevice(newLink.devA);
+                        addSimLog(`Connected ${devA.hostname} (${newLink.portA}) <---> ${dev.hostname} (${portName}).`, 'info');
+                    }
+                    state.pendingCable = null;
+                    hidePortPicker();
+                    setTool('select');
+                    renderAll();
+                }
+            };
+            list.appendChild(btn);
+        });
+
+        const container = document.getElementById('canvas-container');
+        picker.style.left = `${Math.min(container.clientWidth - 200, Math.max(16, dev.x + 30))}px`;
+        picker.style.top = `${Math.min(container.clientHeight - 220, Math.max(16, dev.y - 20))}px`;
+        picker.classList.remove('hidden');
+    }
+
+    function hidePortPicker() {
+        document.getElementById('port-picker').classList.add('hidden');
+    }
+
+    document.getElementById('topology-svg').addEventListener('click', () => {
+        hidePortPicker();
+    });
+
+    function addDevice(type) {
+        const container = document.getElementById('canvas-container');
+        const count = state.devices.filter(d => d.type === type).length;
+        const x = (container.clientWidth * 0.4) + (Math.random() * 140 - 70);
+        const y = (container.clientHeight * 0.45) + (Math.random() * 100 - 50);
+
+        let dev;
+        if (type === 'router') dev = createRouter('dev-' + Date.now(), `Router${count}`, x, y);
+        else if (type === 'switch') dev = createSwitch('dev-' + Date.now(), `Switch${count}`, x, y);
+        else dev = createPC('dev-' + Date.now(), `PC${count}`, x, y);
+
+        state.devices.push(dev);
+        renderAll();
+        addSimLog(`Added ${dev.hostname} (${dev.model}) to workspace.`, 'info');
+    }
+
+    function togglePortLabels() {
+        state.showPortLabels = !state.showPortLabels;
+        const btn = document.getElementById('btn-port-labels');
+        btn.classList.toggle('text-cyan-400', state.showPortLabels);
+        btn.classList.toggle('text-slate-400', !state.showPortLabels);
+        renderLinks();
+    }
+
+    // --- Simulation Log Panel ---
+    function addSimLog(text, type = 'info') {
+        const body = document.getElementById('sim-log-body');
+        const row = document.createElement('div');
+        const color = type === 'success' ? 'text-emerald-400' :
+                      type === 'error' ? 'text-rose-400' : 'text-slate-300';
+        const time = new Date().toLocaleTimeString([], { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        row.className = `${color} text-[11px] leading-relaxed border-b border-slate-800/60 pb-1`;
+        row.innerHTML = `<span class="text-slate-500 mr-1.5">[${time}]</span>${text}`;
+        body.appendChild(row);
+        body.scrollTop = body.scrollHeight;
+    }
+
+    function clearSimLogs() {
+        document.getElementById('sim-log-body').innerHTML = '';
+    }
+
+    function toggleSimPanel() {
+        const body = document.getElementById('sim-log-body');
+        const btn = document.getElementById('sim-toggle-btn');
+        const isHidden = body.classList.toggle('hidden');
+        btn.textContent = isHidden ? 'Expand' : 'Minimize';
+    }
+
+    function toggleLabDrawer() {
+        document.getElementById('lab-drawer').classList.toggle('hidden');
+    }
+
+    // --- Lab Walkthrough & Live Auto-Verification ---
+    function checkLabProgress() {
+        const switches = state.devices.filter(d => d.type === 'switch');
+        const routers = state.devices.filter(d => d.type === 'router');
+        const pcs = state.devices.filter(d => d.type === 'pc');
+
+        // Task 1: Both switches have VLAN 10 and VLAN 20 created
+        const task1 = switches.length >= 2 && switches.every(sw => sw.vlans[10] && sw.vlans[20]);
+
+        // Task 2: Access ports assigned (at least two ports in VLAN 10 and two in VLAN 20 across switches)
+        let v10Ports = 0, v20Ports = 0;
+        switches.forEach(sw => {
+            Object.values(sw.interfaces).forEach(iface => {
+                if (iface.mode === 'access' && Number(iface.accessVlan) === 10) v10Ports++;
+                if (iface.mode === 'access' && Number(iface.accessVlan) === 20) v20Ports++;
+            });
+        });
+        const task2 = v10Ports >= 2 && v20Ports >= 2;
+
+        // Task 3: 802.1Q Trunks configured on Switch-to-Switch link AND Switch-to-Router link
+        let swToSwTrunk = false;
+        let swToRouterTrunk = false;
+        state.links.forEach(l => {
+            const dA = getDevice(l.devA);
+            const dB = getDevice(l.devB);
+            if (!dA || !dB) return;
+            if (dA.type === 'switch' && dB.type === 'switch') {
+                if (dA.interfaces[l.portA]?.mode === 'trunk' && dB.interfaces[l.portB]?.mode === 'trunk') {
+                    swToSwTrunk = true;
+                }
+            }
+            if ((dA.type === 'switch' && dB.type === 'router' && dA.interfaces[l.portA]?.mode === 'trunk') ||
+                (dB.type === 'switch' && dA.type === 'router' && dB.interfaces[l.portB]?.mode === 'trunk')) {
+                swToRouterTrunk = true;
+            }
+        });
+        const task3 = swToSwTrunk && swToRouterTrunk;
+
+        // Task 4: Router-on-a-Stick configured (Gi0/0 up + dot1Q 10 & 20 subinterfaces with .10.1 and .20.1)
+        const task4 = routers.some(r => {
+            const gi0 = r.interfaces['Gi0/0'];
+            if (!gi0 || !gi0.adminUp) return false;
+            const subs = Object.values(gi0.subinterfaces);
+            const has10 = subs.some(s => Number(s.vlan) === 10 && s.ip === '192.168.10.1' && s.adminUp);
+            const has20 = subs.some(s => Number(s.vlan) === 20 && s.ip === '192.168.20.1' && s.adminUp);
+            return has10 && has20;
+        });
+
+        // Task 5: Inter-VLAN Connectivity verified (PC0 VLAN 10 can ping PC3 VLAN 20)
+        const pc0 = pcs.find(p => p.interfaces['Fa0'].ip === '192.168.10.10');
+        const pc3 = pcs.find(p => p.interfaces['Fa0'].ip === '192.168.20.20');
+        const task5 = !!(pc0 && pc3 && simulatePing(pc0, '192.168.20.20').success);
+
+        const tasks = [
+            {
+                done: task1,
+                title: '1. Create VLANs 10 & 20 on Both Switches',
+                desc: 'Open Switch0 & Switch1 CLI and create VLAN 10 (SALES) and VLAN 20 (ENGINEERING).',
+                hint: 'conf t -> vlan 10 -> name SALES -> vlan 20 -> name ENGINEERING'
+            },
+            {
+                done: task2,
+                title: '2. Assign PC Ports to Access VLANs',
+                desc: 'Assign Fa0/1 to VLAN 10 and Fa0/2 to VLAN 20 on both switches.',
+                hint: 'int fa0/1 -> switchport mode access -> switchport access vlan 10'
+            },
+            {
+                done: task3,
+                title: '3. Configure 802.1Q Trunk Links',
+                desc: 'Set Gi0/1 (Switch↔Switch) on both switches and Gi0/2 (Switch0↔Router0) to trunk mode.',
+                hint: 'int range gi0/1-2 -> switchport mode trunk'
+            },
+            {
+                done: task4,
+                title: '4. Configure Router-on-a-Stick',
+                desc: 'Enable Router0 Gi0/0 and create subinterfaces Gi0/0.10 (192.168.10.1) & Gi0/0.20 (192.168.20.1).',
+                hint: 'int gi0/0 -> no shut -> int gi0/0.10 -> encapsulation dot1Q 10 -> ip add 192.168.10.1 255.255.255.0'
+            },
+            {
+                done: task5,
+                title: '5. Verify Inter-VLAN Ping (PC0 → PC3)',
+                desc: 'Test end-to-end routing across VLAN 10 and VLAN 20 using Simple PDU or PC0 Command Prompt.',
+                hint: 'Click Simple PDU tool -> click PC0 -> click PC3'
+            }
+        ];
+
+        const doneCount = tasks.filter(t => t.done).length;
+        document.getElementById('lab-badge').textContent = `${doneCount}/5`;
+
+        const container = document.getElementById('lab-tasks-container');
+        container.innerHTML = tasks.map(t => `
+            <div class="p-3 rounded-xl border ${t.done ? 'bg-emerald-950/20 border-emerald-500/40' : 'bg-slate-950/60 border-slate-800'} transition-all">
+                <div class="flex items-start gap-2.5">
+                    <div class="mt-0.5 w-4 h-4 rounded-full flex items-center justify-center shrink-0 ${
+                        t.done ? 'bg-emerald-500 text-slate-950' : 'border border-slate-600 text-transparent'
+                    }">
+                        <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                    </div>
+                    <div class="flex-1">
+                        <div class="text-xs font-semibold ${t.done ? 'text-emerald-300' : 'text-slate-200'}">${t.title}</div>
+                        <p class="text-[11px] text-slate-400 mt-1 leading-relaxed">${t.desc}</p>
+                        <div class="mt-2 px-2 py-1 rounded bg-slate-900 border border-slate-800 mono text-[10px] text-cyan-300/90">
+                            ${t.hint}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `).join('');
+    }
+
+    /**
+     * ============================================================================
+     * DEVICE MODAL: CISCO IOS CLI TERMINAL, VISUAL CONFIG & PC DESKTOP
+     * ============================================================================
+     */
+    function openDeviceModal(deviceId) {
+        const dev = getDevice(deviceId);
+        if (!dev) return;
+        state.selectedDeviceId = deviceId;
+
+        document.getElementById('modal-device-title').textContent = dev.hostname;
+        document.getElementById('modal-device-model').textContent = dev.model;
+        document.getElementById('modal-device-subtitle').textContent =
+            dev.type === 'router' ? 'Cisco IOS Layer 3 Enterprise Router' :
+            dev.type === 'switch' ? 'Cisco IOS Layer 2 Managed Switch' :
+                                    'End-Device Workstation';
+
+        document.getElementById('modal-device-icon').innerHTML = getDeviceSvgIcon(dev.type);
+
+        // Build Tabs
+        const tabsEl = document.getElementById('modal-tabs');
+        const tabs = dev.type === 'pc'
+            ? [
+                { id: 'desktop', label: 'IP Config' },
+                { id: 'cli', label: 'Command Prompt' }
+              ]
+            : [
+                { id: 'cli', label: 'CLI (IOS)' },
+                { id: 'config', label: 'Visual Config' },
+                { id: 'run', label: 'Running-Config' }
+              ];
+
+        if (!tabs.some(t => t.id === state.activeModalTab)) {
+            state.activeModalTab = tabs[0].id;
+        }
+
+        tabsEl.innerHTML = tabs.map(t => `
+            <button onclick="switchModalTab('${t.id}')"
+                class="px-3 py-1 rounded-lg text-xs font-medium transition-all ${
+                    state.activeModalTab === t.id
+                        ? 'bg-cyan-600 text-white shadow'
+                        : 'text-slate-400 hover:text-white hover:bg-slate-800'
+                }">
+                ${t.label}
+            </button>
+        `).join('');
+
+        renderModalTabContent();
+        document.getElementById('device-modal').classList.remove('hidden');
+    }
+
+    function switchModalTab(tabId) {
+        state.activeModalTab = tabId;
+        openDeviceModal(state.selectedDeviceId);
+    }
+
+    function closeDeviceModal() {
+        document.getElementById('device-modal').classList.add('hidden');
+        state.selectedDeviceId = null;
+        renderAll();
+    }
+
+    function renderModalTabContent() {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev) return;
+        const body = document.getElementById('modal-body');
+
+        if (state.activeModalTab === 'cli') {
+            renderCliTab(dev, body);
+        } else if (state.activeModalTab === 'config') {
+            renderVisualConfigTab(dev, body);
+        } else if (state.activeModalTab === 'run') {
+            renderRunningConfigTab(dev, body);
+        } else if (state.activeModalTab === 'desktop') {
+            renderPcDesktopTab(dev, body);
+        }
+    }
+
+    // --- 1. Interactive Cisco IOS / PC Command Line Interface ---
+    function getPrompt(dev) {
+        if (dev.type === 'pc') return `C:\\>`;
+        const h = dev.hostname;
+        switch (dev.cliMode) {
+            case 'user': return `${h}>`;
+            case 'priv': return `${h}#`;
+            case 'config': return `${h}(config)#`;
+            case 'if': return `${h}(config-if)#`;
+            case 'subif': return `${h}(config-subif)#`;
+            case 'vlan': return `${h}(config-vlan)#`;
+            default: return `${h}>`;
+        }
+    }
+
+    function renderCliTab(dev, container) {
+        container.innerHTML = `
+            <div class="bg-slate-950 px-3 py-1.5 border-b border-slate-800 flex items-center justify-between text-[11px] text-slate-400">
+                <span>Console tty0 — Type <code class="text-cyan-400">?</code> for commands, <code class="text-cyan-400">Tab</code> to autocomplete</span>
+                <button onclick="clearDeviceCli()" class="hover:text-white px-2 py-0.5 rounded bg-slate-900 border border-slate-800">Clear Screen</button>
+            </div>
+            <div id="cli-scroll" onclick="document.getElementById('cli-input').focus()"
+                class="flex-1 bg-[#060a12] p-4 overflow-y-auto mono text-xs sm:text-[13px] text-slate-200 leading-relaxed cli-output cursor-text">
+                <div id="cli-lines" class="whitespace-pre-wrap break-words">${escapeHtml(dev.cliHistory.join('\n'))}</div>
+                <div class="flex items-center mt-1">
+                    <span id="cli-prompt" class="text-cyan-400 font-semibold mr-2 shrink-0">${escapeHtml(getPrompt(dev))}</span>
+                    <input id="cli-input" type="text" autocomplete="off" spellcheck="false"
+                        class="flex-1 bg-transparent outline-none text-white caret-cyan-400" />
+                </div>
+            </div>
+        `;
+
+        const input = document.getElementById('cli-input');
+        const scroll = document.getElementById('cli-scroll');
+        scroll.scrollTop = scroll.scrollHeight;
+        setTimeout(() => input.focus(), 30);
+
+        input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                const cmd = input.value;
+                input.value = '';
+                executeCliCommand(dev, cmd);
+                document.getElementById('cli-lines').textContent = dev.cliHistory.join('\n');
+                document.getElementById('cli-prompt').textContent = getPrompt(dev);
+                scroll.scrollTop = scroll.scrollHeight;
+                renderAll();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                if (dev.cmdHistory.length > 0) {
+                    dev.cmdHistoryIndex = Math.max(0, dev.cmdHistoryIndex - 1);
+                    input.value = dev.cmdHistory[dev.cmdHistoryIndex] || '';
+                }
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (dev.cmdHistory.length > 0) {
+                    dev.cmdHistoryIndex = Math.min(dev.cmdHistory.length, dev.cmdHistoryIndex + 1);
+                    input.value = dev.cmdHistory[dev.cmdHistoryIndex] || '';
+                }
+            } else if (e.key === 'Tab') {
+                e.preventDefault();
+                input.value = autocompleteCommand(dev, input.value);
+            }
+        });
+    }
+
+    function clearDeviceCli() {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev) return;
+        dev.cliHistory = [];
+        document.getElementById('cli-lines').textContent = '';
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function autocompleteCommand(dev, partial) {
+        const p = partial.trim().toLowerCase();
+        if (!p) return partial;
+        const dict = dev.type === 'pc'
+            ? ['ipconfig', 'ping ', 'tracert ', 'arp -a', 'help']
+            : [
+                'enable', 'disable', 'configure terminal', 'exit', 'end',
+                'hostname ', 'vlan ', 'name ', 'interface ', 'interface range ',
+                'switchport mode access', 'switchport mode trunk',
+                'switchport access vlan ', 'switchport trunk allowed vlan ',
+                'switchport trunk native vlan ', 'encapsulation dot1Q ',
+                'ip address ', 'no shutdown', 'shutdown',
+                'show vlan brief', 'show interfaces trunk', 'show ip interface brief',
+                'show running-config', 'show ip route', 'ping '
+            ];
+        const match = dict.find(c => c.startsWith(p));
+        return match || partial;
+    }
+
+    function executeCliCommand(dev, rawCmd) {
+        const prompt = getPrompt(dev);
+        dev.cliHistory.push(`${prompt} ${rawCmd}`);
+        const cmd = rawCmd.trim();
+        if (!cmd) return;
+
+        dev.cmdHistory.push(cmd);
+        dev.cmdHistoryIndex = dev.cmdHistory.length;
+
+        if (dev.type === 'pc') {
+            handlePcCommand(dev, cmd);
+            return;
+        }
+
+        const tokens = cmd.split(/\s+/);
+        const low = cmd.toLowerCase();
+
+        // Help (?)
+        if (cmd === '?') {
+            if (dev.cliMode === 'user') {
+                dev.cliHistory.push('  enable          Turn on privileged commands\n  ping            Send echo messages\n  show            Show running system information');
+            } else if (dev.cliMode === 'priv') {
+                dev.cliHistory.push('  configure       Enter configuration mode\n  ping            Send echo messages\n  show            Show running system information\n  write           Write running configuration to memory');
+            } else if (dev.cliMode === 'config') {
+                dev.cliHistory.push('  hostname        Set system\'s network name\n  interface       Select an interface to configure\n  vlan            Vlan commands\n  exit            Exit from configure mode');
+            } else if (dev.cliMode === 'if' || dev.cliMode === 'subif') {
+                dev.cliHistory.push(
+                    dev.type === 'switch'
+                        ? '  switchport      Set switching mode characteristics\n  shutdown        Shutdown the selected interface\n  no              Negate a command or set its defaults\n  exit            Exit from interface configuration mode'
+                        : '  encapsulation   Set encapsulation type for an interface\n  ip              Interface Internet Protocol config commands\n  shutdown        Shutdown the selected interface\n  no              Negate a command or set its defaults\n  exit            Exit from interface configuration mode'
+                );
+            } else if (dev.cliMode === 'vlan') {
+                dev.cliHistory.push('  name            Ascii name of the VLAN\n  exit            Apply changes, bump revision number, and exit mode');
+            }
+            return;
+        }
+
+        // Global 'do show ...' support
+        if (low.startsWith('do ')) {
+            handleShowCommand(dev, cmd.slice(3).trim());
+            return;
+        }
+
+        // User EXEC mode
+        if (dev.cliMode === 'user') {
+            if (low === 'en' || low === 'enable') {
+                dev.cliMode = 'priv';
+            } else if (low.startsWith('sh')) {
+                handleShowCommand(dev, cmd);
+            } else if (low.startsWith('ping ')) {
+                handleIosPing(dev, tokens[1]);
+            } else {
+                dev.cliHistory.push('% Invalid input detected at \'^\' marker.');
+            }
+            return;
+        }
+
+        // Privileged EXEC mode
+        if (dev.cliMode === 'priv') {
+            if (low === 'conf t' || low === 'configure terminal' || low === 'config t') {
+                dev.cliMode = 'config';
+                dev.cliHistory.push('Enter configuration commands, one per line.  End with CNTL/Z.');
+            } else if (low === 'disable' || low === 'exit') {
+                dev.cliMode = 'user';
+            } else if (low === 'wr' || low === 'write' || low === 'write memory' || low === 'copy running-config startup-config') {
+                dev.cliHistory.push('Building configuration...\n[OK]');
+            } else if (low.startsWith('sh')) {
+                handleShowCommand(dev, cmd);
+            } else if (low.startsWith('ping ')) {
+                handleIosPing(dev, tokens[1]);
+            } else {
+                dev.cliHistory.push('% Invalid input detected at \'^\' marker.');
+            }
+            return;
+        }
+
+        // Exit / End in config modes
+        if (low === 'end') {
+            dev.cliMode = 'priv';
+            dev.cliContext = {};
+            return;
+        }
+        if (low === 'exit') {
+            if (dev.cliMode === 'config') dev.cliMode = 'priv';
+            else dev.cliMode = 'config';
+            dev.cliContext = {};
+            return;
+        }
+
+        // Global Configuration mode
+        if (dev.cliMode === 'config') {
+            if (low.startsWith('hostname ')) {
+                const newHost = tokens[1];
+                if (newHost) {
+                    dev.hostname = newHost;
+                    dev.name = newHost;
+                    document.getElementById('modal-device-title').textContent = newHost;
+                }
+            } else if (dev.type === 'switch' && low.startsWith('vlan ')) {
+                const vid = parseInt(tokens[1], 10);
+                if (!isNaN(vid) && vid >= 1 && vid <= 4094) {
+                    if (!dev.vlans[vid]) dev.vlans[vid] = { id: vid, name: `VLAN${String(vid).padStart(4, '0')}`, status: 'active' };
+                    dev.cliMode = 'vlan';
+                    dev.cliContext = { vlanId: vid };
+                } else {
+                    dev.cliHistory.push('% Invalid VLAN ID.');
+                }
+            } else if (dev.type === 'switch' && low.startsWith('no vlan ')) {
+                const vid = parseInt(tokens[2], 10);
+                if (vid > 1 && dev.vlans[vid]) delete dev.vlans[vid];
+            } else if (low.startsWith('int ') || low.startsWith('interface ')) {
+                handleInterfaceSelect(dev, cmd.replace(/^(interface|int)\s+/i, '').trim());
+            } else {
+                dev.cliHistory.push('% Invalid input detected at \'^\' marker.');
+            }
+            return;
+        }
+
+        // VLAN Configuration mode
+        if (dev.cliMode === 'vlan') {
+            if (low.startsWith('name ')) {
+                const vname = tokens.slice(1).join('_');
+                if (dev.vlans[dev.cliContext.vlanId]) {
+                    dev.vlans[dev.cliContext.vlanId].name = vname;
+                }
+            } else if (low.startsWith('vlan ')) {
+                const vid = parseInt(tokens[1], 10);
+                if (!isNaN(vid)) {
+                    if (!dev.vlans[vid]) dev.vlans[vid] = { id: vid, name: `VLAN${String(vid).padStart(4, '0')}`, status: 'active' };
+                    dev.cliContext = { vlanId: vid };
+                }
+            } else {
+                dev.cliHistory.push('% Invalid input detected at \'^\' marker.');
+            }
+            return;
+        }
+
+        // Interface / Subinterface Configuration mode
+        if (dev.cliMode === 'if' || dev.cliMode === 'subif') {
+            // Allow jumping straight to another interface
+            if (low.startsWith('int ') || low.startsWith('interface ')) {
+                handleInterfaceSelect(dev, cmd.replace(/^(interface|int)\s+/i, '').trim());
+                return;
+            }
+
+            const targetPorts = dev.cliContext.ports || [];
+
+            if (low === 'no shut' || low === 'no shutdown') {
+                targetPorts.forEach(p => {
+                    if (dev.cliMode === 'subif') {
+                        dev.interfaces[p.parent].subinterfaces[p.subId].adminUp = true;
+                    } else {
+                        dev.interfaces[p].adminUp = true;
+                        dev.cliHistory.push(`%LINK-3-UPDOWN: Interface ${p}, changed state to up`);
+                    }
+                });
+                return;
+            }
+
+            if (low === 'shut' || low === 'shutdown') {
+                targetPorts.forEach(p => {
+                    if (dev.cliMode === 'subif') {
+                        dev.interfaces[p.parent].subinterfaces[p.subId].adminUp = false;
+                    } else {
+                        dev.interfaces[p].adminUp = false;
+                        dev.cliHistory.push(`%LINK-5-CHANGED: Interface ${p}, changed state to administratively down`);
+                    }
+                });
+                return;
+            }
+
+            // Switchport commands
+            if (dev.type === 'switch' && dev.cliMode === 'if') {
+                if (low === 'switchport mode trunk' || low === 'sw mode trunk' || low === 'sw mo tr') {
+                    targetPorts.forEach(p => { dev.interfaces[p].mode = 'trunk'; });
+                    return;
+                }
+                if (low === 'switchport mode access' || low === 'sw mode access' || low === 'sw mo acc') {
+                    targetPorts.forEach(p => { dev.interfaces[p].mode = 'access'; });
+                    return;
+                }
+                if (low.startsWith('switchport access vlan ') || low.startsWith('sw acc vlan ')) {
+                    const vid = parseInt(tokens[tokens.length - 1], 10);
+                    if (!isNaN(vid)) {
+                        if (!dev.vlans[vid]) {
+                            dev.vlans[vid] = { id: vid, name: `VLAN${String(vid).padStart(4, '0')}`, status: 'active' };
+                            dev.cliHistory.push(`% Access VLAN does not exist. Creating vlan ${vid}`);
+                        }
+                        targetPorts.forEach(p => { dev.interfaces[p].accessVlan = vid; });
+                    }
+                    return;
+                }
+                if (low.startsWith('switchport trunk allowed vlan ')) {
+                    const list = tokens[tokens.length - 1];
+                    targetPorts.forEach(p => { dev.interfaces[p].allowedVlans = list; });
+                    return;
+                }
+                if (low.startsWith('switchport trunk native vlan ')) {
+                    const vid = parseInt(tokens[tokens.length - 1], 10);
+                    if (!isNaN(vid)) targetPorts.forEach(p => { dev.interfaces[p].nativeVlan = vid; });
+                    return;
+                }
+            }
+
+            // Router Interface & Subinterface commands
+            if (dev.type === 'router') {
+                if (dev.cliMode === 'subif' && (low.startsWith('encapsulation dot1q ') || low.startsWith('encap dot1q '))) {
+                    const vid = parseInt(tokens[2], 10);
+                    if (!isNaN(vid)) {
+                        targetPorts.forEach(p => {
+                            dev.interfaces[p.parent].subinterfaces[p.subId].vlan = vid;
+                        });
+                    }
+                    return;
+                }
+                if (low.startsWith('ip address ') || low.startsWith('ip add ')) {
+                    const ip = tokens[2];
+                    const mask = tokens[3];
+                    if (ipToInt(ip) !== null && ipToInt(mask) !== null) {
+                        targetPorts.forEach(p => {
+                            if (dev.cliMode === 'subif') {
+                                const sub = dev.interfaces[p.parent].subinterfaces[p.subId];
+                                sub.ip = ip;
+                                sub.mask = mask;
+                            } else {
+                                dev.interfaces[p].ip = ip;
+                                dev.interfaces[p].mask = mask;
+                            }
+                        });
+                    } else {
+                        dev.cliHistory.push('% Invalid IP address or subnet mask.');
+                    }
+                    return;
+                }
+            }
+
+            dev.cliHistory.push('% Invalid input detected at \'^\' marker.');
+        }
+    }
+
+    function normalizePortName(dev, raw) {
+        let s = raw.trim().toLowerCase();
+        s = s.replace(/^gigabitethernet\s*/i, 'gi')
+             .replace(/^gig\s*/i, 'gi')
+             .replace(/^fastethernet\s*/i, 'fa')
+             .replace(/^fast\s*/i, 'fa');
+
+        for (const key of Object.keys(dev.interfaces)) {
+            if (key.toLowerCase() === s) return key;
+        }
+        return null;
+    }
+
+    function handleInterfaceSelect(dev, spec) {
+        // Support interface range (e.g., range fa0/1-2 or range gi0/1-2)
+        if (spec.toLowerCase().startsWith('range ')) {
+            const rangeStr = spec.slice(6).trim();
+            const match = rangeStr.match(/^([a-zA-Z]+\d+\/)(\d+)\s*-\s*(\d+)$/);
+            if (match) {
+                const prefix = match[1];
+                const start = parseInt(match[2], 10);
+                const end = parseInt(match[3], 10);
+                const resolved = [];
+                for (let i = start; i <= end; i++) {
+                    const p = normalizePortName(dev, `${prefix}${i}`);
+                    if (p) resolved.push(p);
+                }
+                if (resolved.length > 0) {
+                    dev.cliMode = 'if';
+                    dev.cliContext = { ports: resolved };
+                    return;
+                }
+            }
+            dev.cliHistory.push('% Invalid interface range.');
+            return;
+        }
+
+        // Support Router Subinterface (e.g., gi0/0.10)
+        if (dev.type === 'router' && spec.includes('.')) {
+            const [parentRaw, subId] = spec.split('.');
+            const parent = normalizePortName(dev, parentRaw);
+            if (parent && subId && !isNaN(Number(subId))) {
+                if (!dev.interfaces[parent].subinterfaces[subId]) {
+                    dev.interfaces[parent].subinterfaces[subId] = {
+                        vlan: null,
+                        ip: '',
+                        mask: '',
+                        adminUp: true
+                    };
+                }
+                dev.cliMode = 'subif';
+                dev.cliContext = { ports: [{ parent, subId }] };
+                return;
+            }
+        }
+
+        const resolved = normalizePortName(dev, spec);
+        if (resolved) {
+            dev.cliMode = 'if';
+            dev.cliContext = { ports: [resolved] };
+        } else {
+            dev.cliHistory.push('% Invalid interface type and number');
+        }
+    }
+
+    function handleShowCommand(dev, cmd) {
+        const low = cmd.toLowerCase();
+
+        if (dev.type === 'switch' && low.startsWith('sh vlan')) {
+            let out = 'VLAN Name                             Status    Ports\n';
+            out += '---- -------------------------------- --------- -------------------------------\n';
+            Object.values(dev.vlans).sort((a, b) => a.id - b.id).forEach(v => {
+                const ports = Object.values(dev.interfaces)
+                    .filter(i => i.mode === 'access' && Number(i.accessVlan) === Number(v.id))
+                    .map(i => i.name)
+                    .join(', ');
+                out += `${String(v.id).padEnd(4)} ${v.name.padEnd(32)} ${v.status.padEnd(9)} ${ports}\n`;
+            });
+            dev.cliHistory.push(out.trimEnd());
+            return;
+        }
+
+        if (dev.type === 'switch' && low.includes('trunk')) {
+            const trunks = Object.values(dev.interfaces).filter(i => i.mode === 'trunk');
+            if (trunks.length === 0) {
+                dev.cliHistory.push('No active 802.1Q trunk ports configured.');
+                return;
+            }
+            let out = 'Port        Mode         Encapsulation  Status        Native vlan\n';
+            trunks.forEach(t => {
+                out += `${t.name.padEnd(11)} on           802.1q         trunking      ${t.nativeVlan}\n`;
+            });
+            out += '\nPort        Vlans allowed on trunk\n';
+            trunks.forEach(t => {
+                out += `${t.name.padEnd(11)} ${t.allowedVlans}\n`;
+            });
+            dev.cliHistory.push(out.trimEnd());
+            return;
+        }
+
+        if (low.includes('ip int')) {
+            let out = 'Interface              IP-Address      OK? Method Status                Protocol\n';
+            Object.values(dev.interfaces).forEach(iface => {
+                const linked = state.links.some(l =>
+                    (l.devA === dev.id && l.portA === iface.name) ||
+                    (l.devB === dev.id && l.portB === iface.name)
+                );
+                const status = !iface.adminUp ? 'administratively down' : (linked ? 'up' : 'down');
+                const proto = (iface.adminUp && linked) ? 'up' : 'down';
+                const ip = iface.ip || 'unassigned';
+                out += `${iface.name.padEnd(22)} ${ip.padEnd(15)} YES manual ${status.padEnd(21)} ${proto}\n`;
+
+                if (iface.subinterfaces) {
+                    Object.entries(iface.subinterfaces).forEach(([subId, sub]) => {
+                        const sName = `${iface.name}.${subId}`;
+                        const sStat = (iface.adminUp && sub.adminUp) ? 'up' : 'down';
+                        out += `${sName.padEnd(22)} ${(sub.ip || 'unassigned').padEnd(15)} YES manual ${sStat.padEnd(21)} ${sStat}\n`;
+                    });
+                }
+            });
+            dev.cliHistory.push(out.trimEnd());
+            return;
+        }
+
+        if (dev.type === 'router' && low.includes('ip route')) {
+            let out = 'Codes: C - connected, L - local\n\n';
+            Object.values(dev.interfaces).forEach(iface => {
+                if (iface.adminUp && iface.ip) {
+                    out += `C    ${iface.ip} is directly connected, ${iface.name}\n`;
+                }
+                Object.entries(iface.subinterfaces).forEach(([subId, sub]) => {
+                    if (iface.adminUp && sub.adminUp && sub.ip) {
+                        const net = sub.ip.split('.').slice(0, 3).join('.') + '.0/24';
+                        out += `C    ${net} is directly connected, ${iface.name}.${subId}\n`;
+                    }
+                });
+            });
+            dev.cliHistory.push(out.trimEnd());
+            return;
+        }
+
+        if (low.includes('run')) {
+            dev.cliHistory.push(generateRunningConfig(dev));
+            return;
+        }
+
+        dev.cliHistory.push('% Invalid show command. Try: show vlan brief, show interfaces trunk, show ip interface brief, show running-config');
+    }
+
+    function handleIosPing(dev, targetIp) {
+        if (!targetIp) {
+            dev.cliHistory.push('% Incomplete command.');
+            return;
+        }
+        // Find a connected PC or simulate from Router
+        dev.cliHistory.push(`Type escape sequence to abort.\nSending 5, 100-byte ICMP Echos to ${targetIp}, timeout is 2 seconds:`);
+        const reachable = state.devices.some(d => d.type === 'pc' && d.interfaces['Fa0'].ip === targetIp);
+        if (reachable && dev.type === 'router' && dev.interfaces['Gi0/0'].adminUp) {
+            dev.cliHistory.push('!!!!!\nSuccess rate is 100 percent (5/5), round-trip min/avg/max = 1/2/4 ms');
+        } else {
+            dev.cliHistory.push('.....\nSuccess rate is 0 percent (0/5)');
+        }
+    }
+
+    function handlePcCommand(pc, cmd) {
+        const low = cmd.toLowerCase();
+        const tokens = cmd.split(/\s+/);
+        const iface = pc.interfaces['Fa0'];
+
+        if (low === 'help') {
+            pc.cliHistory.push('Available commands:\n  ipconfig          Display IPv4 configuration\n  ping <ip>         Send ICMP Echo Requests\n  tracert <ip>      Trace route to destination\n  arp -a            Display ARP table');
+        } else if (low === 'ipconfig' || low === 'ipconfig /all') {
+            pc.cliHistory.push(
+                `\nFastEthernet0 Connection:\n` +
+                `   Physical Address. . . . . . : ${iface.mac}\n` +
+                `   IPv4 Address. . . . . . . . : ${iface.ip || '0.0.0.0'}\n` +
+                `   Subnet Mask . . . . . . . . : ${iface.mask || '0.0.0.0'}\n` +
+                `   Default Gateway . . . . . . : ${iface.gateway || '0.0.0.0'}\n`
+            );
+        } else if (low.startsWith('ping ')) {
+            const target = tokens[1];
+            if (!target) {
+                pc.cliHistory.push('Usage: ping <ip_address>');
+                return;
+            }
+            const res = simulatePing(pc, target);
+            pc.cliHistory.push(`\nPinging ${target} with 32 bytes of data:`);
+            if (res.success) {
+                pc.cliHistory.push(
+                    `Reply from ${target}: bytes=32 time=2ms TTL=127\n` +
+                    `Reply from ${target}: bytes=32 time=1ms TTL=127\n` +
+                    `Reply from ${target}: bytes=32 time=2ms TTL=127\n\n` +
+                    `Ping statistics for ${target}: Packets: Sent = 3, Received = 3, Lost = 0 (0% loss)`
+                );
+            } else {
+                const err = res.logs.find(l => l.type === 'error')?.text || 'Request timed out.';
+                pc.cliHistory.push(`Request timed out.\n[Diagnostic] ${err}`);
+            }
+            res.logs.forEach(l => addSimLog(l.text, l.type));
+        } else if (low.startsWith('tracert ')) {
+            const target = tokens[1];
+            const res = simulatePing(pc, target);
+            pc.cliHistory.push(`\nTracing route to ${target} over a maximum of 30 hops:\n`);
+            res.hops.forEach((h, idx) => {
+                pc.cliHistory.push(`  ${idx + 1}    2 ms    1 ms    2 ms  ${h.label}`);
+            });
+            if (!res.success) {
+                pc.cliHistory.push('  *        *        *     Request timed out.');
+            }
+        } else if (low === 'arp -a') {
+            pc.cliHistory.push(iface.gateway
+                ? `  Internet Address      Physical Address      Type\n  ${iface.gateway.padEnd(21)} 0001.42A8.9C01        dynamic`
+                : 'No ARP Entries Found');
+        } else {
+            pc.cliHistory.push(`'${tokens[0]}' is not recognized as an internal or external command.`);
+        }
+    }
+
+    // --- 2. Running-Config Generator ---
+    function generateRunningConfig(dev) {
+        let lines = [
+            'version 15.4',
+            'no service timestamps log datetime msec',
+            '!',
+            `hostname ${dev.hostname}`,
+            '!'
+        ];
+
+        if (dev.type === 'switch') {
+            Object.values(dev.vlans).filter(v => v.id > 1).forEach(v => {
+                lines.push(`vlan ${v.id}`);
+                lines.push(` name ${v.name}`);
+                lines.push('!');
+            });
+
+            Object.values(dev.interfaces).forEach(iface => {
+                lines.push(`interface ${iface.name}`);
+                if (iface.mode === 'trunk') {
+                    lines.push(' switchport mode trunk');
+                    if (iface.allowedVlans !== '1-4094') {
+                        lines.push(` switchport trunk allowed vlan ${iface.allowedVlans}`);
+                    }
+                    if (Number(iface.nativeVlan) !== 1) {
+                        lines.push(` switchport trunk native vlan ${iface.nativeVlan}`);
+                    }
+                } else {
+                    lines.push(' switchport mode access');
+                    if (Number(iface.accessVlan) !== 1) {
+                        lines.push(` switchport access vlan ${iface.accessVlan}`);
+                    }
+                }
+                if (!iface.adminUp) lines.push(' shutdown');
+                lines.push('!');
+            });
+        } else if (dev.type === 'router') {
+            Object.values(dev.interfaces).forEach(iface => {
+                lines.push(`interface ${iface.name}`);
+                if (iface.ip) lines.push(` ip address ${iface.ip} ${iface.mask}`);
+                else lines.push(' no ip address');
+                lines.push(iface.adminUp ? ' no shutdown' : ' shutdown');
+                lines.push('!');
+
+                Object.entries(iface.subinterfaces).forEach(([subId, sub]) => {
+                    lines.push(`interface ${iface.name}.${subId}`);
+                    if (sub.vlan) lines.push(` encapsulation dot1Q ${sub.vlan}`);
+                    if (sub.ip) lines.push(` ip address ${sub.ip} ${sub.mask}`);
+                    if (!sub.adminUp) lines.push(' shutdown');
+                    lines.push('!');
+                });
+            });
+        }
+
+        lines.push('end');
+        return lines.join('\n');
+    }
+
+    function renderRunningConfigTab(dev, container) {
+        const cfg = generateRunningConfig(dev);
+        container.innerHTML = `
+            <div class="p-4 flex-1 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-semibold text-slate-300">Live IOS Running-Configuration</span>
+                    <button onclick="copyRunningConfig()" class="px-2.5 py-1 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700">Copy Config</button>
+                </div>
+                <textarea id="run-cfg-box" readonly class="flex-1 w-full bg-[#060a12] border border-slate-800 rounded-xl p-4 mono text-xs text-emerald-300 resize-none outline-none">${escapeHtml(cfg)}</textarea>
+            </div>
+        `;
+    }
+
+    function copyRunningConfig() {
+        const box = document.getElementById('run-cfg-box');
+        box.select();
+        document.execCommand('copy');
+        addSimLog('Copied running-config to clipboard.', 'info');
+    }
+
+    // --- 3. Visual Config GUI Tab (Synced with IOS State) ---
+    function renderVisualConfigTab(dev, container) {
+        if (dev.type === 'switch') {
+            const vlanRows = Object.values(dev.vlans).map(v => `
+                <div class="flex items-center justify-between bg-slate-950 px-3 py-2 rounded-lg border border-slate-800 text-xs">
+                    <div>
+                        <span class="mono font-bold text-cyan-400">VLAN ${v.id}</span>
+                        <span class="text-slate-300 ml-2">${v.name}</span>
+                    </div>
+                    ${v.id > 1 ? `<button onclick="guiDeleteVlan(${v.id})" class="text-rose-400 hover:text-rose-300 text-[11px]">Delete</button>` : '<span class="text-[10px] text-slate-500">Default</span>'}
+                </div>
+            `).join('');
+
+            const portRows = Object.values(dev.interfaces).map(iface => `
+                <tr class="border-b border-slate-800/80 text-xs">
+                    <td class="py-2.5 px-2 mono font-semibold text-white">${iface.name}</td>
+                    <td class="py-2.5 px-2">
+                        <input type="checkbox" ${iface.adminUp ? 'checked' : ''} onchange="guiTogglePort('${iface.name}', this.checked)" class="rounded accent-cyan-500">
+                    </td>
+                    <td class="py-2.5 px-2">
+                        <select onchange="guiSetPortMode('${iface.name}', this.value)" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                            <option value="access" ${iface.mode === 'access' ? 'selected' : ''}>Access</option>
+                            <option value="trunk" ${iface.mode === 'trunk' ? 'selected' : ''}>Trunk (802.1Q)</option>
+                        </select>
+                    </td>
+                    <td class="py-2.5 px-2">
+                        ${iface.mode === 'access'
+                            ? `<select onchange="guiSetAccessVlan('${iface.name}', this.value)" class="bg-slate-950 border border-slate-700 rounded px-2 py-1 text-slate-200">
+                                ${Object.values(dev.vlans).map(v => `<option value="${v.id}" ${Number(iface.accessVlan) === v.id ? 'selected' : ''}>VLAN ${v.id} (${v.name})</option>`).join('')}
+                               </select>`
+                            : `<input type="text" value="${iface.allowedVlans}" onchange="guiSetAllowedVlans('${iface.name}', this.value)" class="w-24 bg-slate-950 border border-slate-700 rounded px-2 py-1 mono text-amber-300" title="Allowed VLANs">`
+                        }
+                    </td>
+                </tr>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="p-4 overflow-y-auto space-y-5">
+                    <!-- Hostname -->
+                    <div class="flex items-center gap-3 bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+                        <label class="text-xs font-semibold text-slate-400">Switch Hostname:</label>
+                        <input type="text" value="${dev.hostname}" onchange="guiSetHostname(this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs mono text-white">
+                    </div>
+
+                    <!-- VLAN Database -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">VLAN Database</h4>
+                        <div class="flex gap-2 mb-2.5">
+                            <input id="new-vlan-id" type="number" min="2" max="4094" placeholder="VLAN ID (e.g. 10)" class="w-36 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs mono text-white">
+                            <input id="new-vlan-name" type="text" placeholder="VLAN Name (e.g. SALES)" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white">
+                            <button onclick="guiAddVlan()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white">Add VLAN</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${vlanRows}</div>
+                    </div>
+
+                    <!-- Switchport Matrix -->
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Interface Switchport Configuration</h4>
+                        <div class="bg-slate-950/70 rounded-xl border border-slate-800 overflow-x-auto">
+                            <table class="w-full text-left">
+                                <thead>
+                                    <tr class="border-b border-slate-800 text-[11px] text-slate-400">
+                                        <th class="py-2 px-2">Port</th>
+                                        <th class="py-2 px-2">Up</th>
+                                        <th class="py-2 px-2">Mode</th>
+                                        <th class="py-2 px-2">VLAN / Allowed List</th>
+                                    </tr>
+                                </thead>
+                                <tbody>${portRows}</tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        } else if (dev.type === 'router') {
+            const gi0 = dev.interfaces['Gi0/0'];
+            const subRows = Object.entries(gi0.subinterfaces).map(([subId, sub]) => `
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-950 p-3 rounded-xl border border-slate-800 text-xs">
+                    <div class="flex items-center gap-3">
+                        <span class="mono font-bold text-cyan-400">Gi0/0.${subId}</span>
+                        <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30 mono">dot1Q ${sub.vlan}</span>
+                        <span class="mono text-slate-200">${sub.ip} / ${sub.mask}</span>
+                    </div>
+                    <button onclick="guiDeleteSubif('${subId}')" class="text-rose-400 hover:text-rose-300 text-[11px]">Remove</button>
+                </div>
+            `).join('');
+
+            container.innerHTML = `
+                <div class="p-4 overflow-y-auto space-y-5">
+                    <div class="flex items-center justify-between bg-slate-950/70 p-3 rounded-xl border border-slate-800">
+                        <div class="flex items-center gap-3">
+                            <label class="text-xs font-semibold text-slate-400">Router Hostname:</label>
+                            <input type="text" value="${dev.hostname}" onchange="guiSetHostname(this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs mono text-white">
+                        </div>
+                        <label class="flex items-center gap-2 text-xs font-medium text-slate-200 cursor-pointer">
+                            <input type="checkbox" ${gi0.adminUp ? 'checked' : ''} onchange="guiTogglePort('Gi0/0', this.checked)" class="accent-emerald-500 w-4 h-4">
+                            <span>Gi0/0 Physical Interface Enabled (no shutdown)</span>
+                        </label>
+                    </div>
+
+                    <div>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Router-on-a-Stick 802.1Q Subinterfaces (Gi0/0)</h4>
+                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 mb-3">
+                            <input id="sub-vlan" type="number" placeholder="VLAN ID (e.g. 10)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs mono text-white">
+                            <input id="sub-ip" type="text" placeholder="Gateway IP (192.168.10.1)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs mono text-white">
+                            <input id="sub-mask" type="text" value="255.255.255.0" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs mono text-white">
+                            <button onclick="guiAddSubif()" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white">Create Subinterface</button>
+                        </div>
+                        <div class="space-y-2">${subRows || '<div class="text-xs text-slate-500">No 802.1Q subinterfaces configured yet.</div>'}</div>
+                    </div>
+                </div>
+            `;
+        }
+    }
+
+    // Visual Config Event Handlers
+    function guiSetHostname(val) {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev || !val.trim()) return;
+        dev.hostname = val.trim();
+        dev.name = val.trim();
+        document.getElementById('modal-device-title').textContent = dev.hostname;
+        renderAll();
+    }
+
+    function guiTogglePort(portName, isUp) {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev) return;
+        dev.interfaces[portName].adminUp = isUp;
+        renderAll();
+    }
+
+    function guiSetPortMode(portName, mode) {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev) return;
+        dev.interfaces[portName].mode = mode;
+        renderModalTabContent();
+        renderAll();
+    }
+
+    function guiSetAccessVlan(portName, vid) {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev) return;
+        dev.interfaces[portName].accessVlan = Number(vid);
+        renderAll();
+    }
+
+    function guiSetAllowedVlans(portName, list) {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev) return;
+        dev.interfaces[portName].allowedVlans = list.trim() || '1-4094';
+        renderAll();
+    }
+
+    function guiAddVlan() {
+        const dev = getDevice(state.selectedDeviceId);
+        const vid = parseInt(document.getElementById('new-vlan-id').value, 10);
+        const vname = document.getElementById('new-vlan-name').value.trim() || `VLAN${vid}`;
+        if (!dev || isNaN(vid) || vid < 2 || vid > 4094) return;
+        dev.vlans[vid] = { id: vid, name: vname, status: 'active' };
+        renderModalTabContent();
+        renderAll();
+    }
+
+    function guiDeleteVlan(vid) {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev) return;
+        delete dev.vlans[vid];
+        renderModalTabContent();
+        renderAll();
+    }
+
+    function guiAddSubif() {
+        const dev = getDevice(state.selectedDeviceId);
+        const vid = parseInt(document.getElementById('sub-vlan').value, 10);
+        const ip = document.getElementById('sub-ip').value.trim();
+        const mask = document.getElementById('sub-mask').value.trim();
+        if (!dev || isNaN(vid) || ipToInt(ip) === null || ipToInt(mask) === null) return;
+        dev.interfaces['Gi0/0'].adminUp = true;
+        dev.interfaces['Gi0/0'].subinterfaces[String(vid)] = {
+            vlan: vid, ip, mask, adminUp: true
+        };
+        renderModalTabContent();
+        renderAll();
+    }
+
+    function guiDeleteSubif(subId) {
+        const dev = getDevice(state.selectedDeviceId);
+        if (!dev) return;
+        delete dev.interfaces['Gi0/0'].subinterfaces[subId];
+        renderModalTabContent();
+        renderAll();
+    }
+
+    // --- 4. PC IP Configuration Desktop Tab ---
+    function renderPcDesktopTab(pc, container) {
+        const iface = pc.interfaces['Fa0'];
+        container.innerHTML = `
+            <div class="p-6 max-w-lg mx-auto w-full space-y-4 overflow-y-auto">
+                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-5 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <div>
+                            <h4 class="text-sm font-bold text-white">IPv4 Interface Configuration</h4>
+                            <p class="text-[11px] text-slate-400">FastEthernet0 • MAC: <span class="mono">${iface.mac}</span></p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 text-[11px] font-medium">Static</span>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">PC Hostname</label>
+                        <input id="pc-host" type="text" value="${pc.hostname}" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs mono text-white">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">IPv4 Address</label>
+                        <input id="pc-ip" type="text" value="${iface.ip}" placeholder="e.g. 192.168.10.10" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs mono text-white">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Subnet Mask</label>
+                        <input id="pc-mask" type="text" value="${iface.mask}" placeholder="255.255.255.0" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs mono text-white">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-slate-400 mb-1">Default Gateway</label>
+                        <input id="pc-gw" type="text" value="${iface.gateway}" placeholder="e.g. 192.168.10.1" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs mono text-white">
+                    </div>
+
+                    <div class="pt-2 flex items-center justify-between">
+                        <span id="pc-save-msg" class="text-xs text-emerald-400"></span>
+                        <button onclick="savePcConfig()" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-semibold text-white shadow">
+                            Apply IP Settings
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }
+
+    function savePcConfig() {
+        const pc = getDevice(state.selectedDeviceId);
+        if (!pc) return;
+        const host = document.getElementById('pc-host').value.trim();
+        const ip = document.getElementById('pc-ip').value.trim();
+        const mask = document.getElementById('pc-mask').value.trim();
+        const gw = document.getElementById('pc-gw').value.trim();
+
+        if (host) {
+            pc.hostname = host;
+            pc.name = host;
+            document.getElementById('modal-device-title').textContent = host;
+        }
+        pc.interfaces['Fa0'].ip = ip;
+        pc.interfaces['Fa0'].mask = mask;
+        pc.interfaces['Fa0'].gateway = gw;
+
+        document.getElementById('pc-save-msg').textContent = 'Configuration saved!';
+        renderAll();
+    }
+
+    // --- Keyboard Shortcuts ---
+    window.addEventListener('keydown', (e) => {
+        if (!document.getElementById('device-modal').classList.contains('hidden')) {
+            if (e.key === 'Escape') closeDeviceModal();
+            return;
+        }
+        if (e.key.toLowerCase() === 'v') setTool('select');
+        if (e.key.toLowerCase() === 'c') setTool('cable');
+        if (e.key.toLowerCase() === 'p') setTool('pdu');
+        if (e.key.toLowerCase() === 'x') setTool('delete');
+    });
+
+    window.addEventListener('resize', () => {
+        renderLinks();
+    });
+
+    // --- Initialize Simulator on Load ---
+    window.onload = function () {
+        resetTopology('starter');
+    };
+    </script>
+</body>
+</html>
